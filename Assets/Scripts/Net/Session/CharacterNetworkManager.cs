@@ -13,17 +13,47 @@ public sealed class CharacterNetworkManager : NetworkManager
     // 当前本地客户端拥有的会话资源。
     private readonly ClientSession clientSession = new ClientSession();
 
-    // 初始化网络管理器并补齐玩家预制体
+    // 敌人装配会话与服务端生成器
+    private EnemyFactory enemyFactory;
+    private ServerEnemySpawner enemySpawner;
+
+    // 供客户端装配敌人时复用同一会话
+    internal EnemyFactory EnemyFactory => enemyFactory;
+
+    // 初始化网络管理器、敌人装配会话并补齐玩家预制体
     public override void Awake()
     {
         base.Awake();
+        // 仅为当前管理器建立敌人装配会话与生成器
+        if (singleton != this)
+            return;
+
+        enemyFactory = new EnemyFactory();
+        enemySpawner = new ServerEnemySpawner(enemyFactory);
+
         // 仅为当前管理器补加载未配置的预制体
-        if (singleton != this || playerPrefab != null)
+        if (playerPrefab != null)
             return;
 
         playerPrefab = Resources.Load<GameObject>(PlayerPrefabResourcePath);
         if (playerPrefab == null)
             Debug.LogError($"[CharacterNetworkManager] 无法加载玩家根预制体 Resources/{PlayerPrefabResourcePath}。", this);
+    }
+
+    // 服务端启动时开始按出生点周期生成敌人
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+        enemySpawner.StartSpawning();
+    }
+
+    // 服务端每帧推进敌人生成计时
+    public override void Update()
+    {
+        base.Update();
+        // 非单例管理器不持有生成器，无需推进
+        if (enemySpawner != null)
+            enemySpawner.Tick(Time.deltaTime);
     }
 
     // 接收连接的玩家生成请求
@@ -68,13 +98,16 @@ public sealed class CharacterNetworkManager : NetworkManager
         base.OnServerDisconnect(connection);
     }
 
-    // 服务端停止时清除生成记录并释放角色资源
+    // 服务端停止时清除生成记录并释放角色与敌人资源
     public override void OnStopServer()
     {
+        // 先作废在途生成，再释放资源
+        enemySpawner.CancelAll();
         playerSpawner.CancelAll();
         base.OnStopServer();
         if (CharacterFactory.Instance != null)
             CharacterFactory.Instance.ReleaseSessionAssets();
+        enemyFactory.ReleaseSessionAssets();
     }
 
     // 客户端启动时预加载武器特效
@@ -89,8 +122,20 @@ public sealed class CharacterNetworkManager : NetworkManager
         bool releaseCharacterAssets = clientSession.Stop();
         base.OnStopClient();
 
-        // 纯客户端释放角色资源，Host 的角色资源归服务端停止路径。
-        if (releaseCharacterAssets && CharacterFactory.Instance != null)
+        // 纯客户端释放角色与敌人资源，Host 的资源归服务端停止路径。
+        if (!releaseCharacterAssets)
+            return;
+
+        if (CharacterFactory.Instance != null)
             CharacterFactory.Instance.ReleaseSessionAssets();
+        enemyFactory.ReleaseSessionAssets();
+    }
+
+    // 场景卸载时结束敌人装配会话
+    public override void OnDestroy()
+    {
+        base.OnDestroy();
+        if (enemyFactory != null)
+            enemyFactory.ReleaseSessionAssets();
     }
 }

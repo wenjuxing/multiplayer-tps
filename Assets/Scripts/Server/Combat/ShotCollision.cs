@@ -18,16 +18,18 @@ internal sealed class ShotCollision {
         public Vector3 Point { get; }
         public float Distance { get; }
         public PlayerHealth Target { get; }
+        public EnemyHealth EnemyTarget { get; }
         public bool IsVirtualEnemy { get; }
-        // 判断是否命中玩家或虚拟敌人
-        public bool IsTarget => Target != null || IsVirtualEnemy;
+        // 判断是否命中玩家或虚拟敌人或敌方AI
+        public bool IsTarget => Target != null || EnemyTarget != null || IsVirtualEnemy;
 
         // 初始化碰撞信息
-        public ColliderInfo(Vector3 point, float distance, PlayerHealth target, bool isVirtualEnemy = false) {
+        public ColliderInfo(Vector3 point, float distance, PlayerHealth target, bool isVirtualEnemy = false, EnemyHealth enemyTarget = null) {
             Point = point;
             Distance = distance;
             Target = target;
             IsVirtualEnemy = isVirtualEnemy;
+            EnemyTarget = enemyTarget;
         }
     }
 
@@ -100,8 +102,16 @@ internal sealed class ShotCollision {
         // 通过受击区域查找玩家生命组件
         if (collider.gameObject.layer == playerHitboxLayer) {
             PlayerHealth target = collider.GetComponentInParent<PlayerHealth>();
-            if (target == null) return false;
-            hitInfo = new ColliderInfo(point, distance, target);
+            if (target != null) {
+                hitInfo = new ColliderInfo(point, distance, target);
+                return true;
+            }
+        }
+
+        // 查找敌人独立生命组件并检查存活状态
+        EnemyHealth enemy = collider.GetComponentInParent<EnemyHealth>();
+        if (enemy != null && !enemy.IsDead) {
+            hitInfo = new ColliderInfo(point, distance, null, collider.CompareTag(VirtualEnemyTag), enemy);
             return true;
         }
 

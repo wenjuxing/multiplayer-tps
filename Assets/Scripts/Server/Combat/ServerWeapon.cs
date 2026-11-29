@@ -63,11 +63,13 @@ internal sealed class ServerWeapon {
         bool stopped = shotCollision.TryGetMuzzleHit(muzzlePosition, shooter, out ShotCollision.ColliderInfo hitInfo) ||
             shotCollision.TryFindClosestTarget(ray, stats.range, shooter, out hitInfo);
 
-        // 玩家命中扣血，虚拟敌人命中只记录表现分类。
+        // 玩家命中扣血，敌人命中扣血，虚拟敌人命中只记录表现分类。
         PlayerHealth target = stopped ? hitInfo.Target : null;
         Vector3 endpoint = stopped ? hitInfo.Point : ray.GetPoint(stats.range);
         if (target != null)
             target.ServerTakeDemage(stats.demage, shooterNetId);
+        else if (stopped && hitInfo.EnemyTarget != null)
+            hitInfo.EnemyTarget.ServerTakeDamage(stats.demage, shooterNetId);
 
         result = new ShotResult(new Pose(muzzlePosition, muzzleRotation), direction, endpoint,
             stopped && hitInfo.IsTarget, stopped && hitInfo.IsVirtualEnemy);
