@@ -1,16 +1,16 @@
 ManifestFileVersion: 0
 UnityVersion: 6000.3.6f1
-CRC: 1965715806
+CRC: 3812986205
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 6bad04a181f1525ca8c3ab963e5b5a64
+    Hash: 86bfa5a067af359df3d850d0f847a0d4
   TypeTreeHash:
     serializedVersion: 2
     Hash: 465060a2e9bc0fde6b0f6cb45a2d3a96
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: d6cdfb879e34739b1564570fa2da241b
+    Hash: d0252ab6e8529fa7701567680af69a4c
 HashAppended: 0
 ClassTypes:
 - Class: 1
@@ -35,8 +35,12 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
+- Assets/GameAssets/Weapons/weapon_2001/weapon_2001_prefab.prefab
+- Assets/GameAssets/Weapons/weapon_2001/weapon_2001_model.fbx
+- Assets/GameAssets/Weapons/weapon_2001/weapon_2001_tex.jpg
 - Assets/GameAssets/Weapons/weapon_01/weapon_01_model.fbx
 - Assets/GameAssets/Weapons/weapon_01/weapon_01_prefab.prefab
 - Assets/GameAssets/Weapons/weapon_01/weapon_01_mat.mat
 - Assets/GameAssets/Weapons/weapon_01/weapon_01_tex.jpg
+- Assets/GameAssets/Weapons/weapon_2001/weapon_2001_mat.mat
 Dependencies: []

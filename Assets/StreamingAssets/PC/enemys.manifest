@@ -1,0 +1,52 @@
+ManifestFileVersion: 0
+UnityVersion: 6000.3.6f1
+CRC: 1525722924
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: dbac29c669fe1f6e87f4db8043c07905
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: b88a835dcd5e78d76f8d6506ae006530
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: dd39e313cade66dc843d7b0adb7c3bdc
+HashAppended: 0
+ClassTypes:
+- Class: 1
+  Script: {instanceID: 0}
+- Class: 4
+  Script: {instanceID: 0}
+- Class: 21
+  Script: {instanceID: 0}
+- Class: 23
+  Script: {instanceID: 0}
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 33
+  Script: {instanceID: 0}
+- Class: 43
+  Script: {instanceID: 0}
+- Class: 48
+  Script: {instanceID: 0}
+- Class: 90
+  Script: {instanceID: 0}
+- Class: 95
+  Script: {instanceID: 0}
+- Class: 114
+  Script: {fileID: 11500000, guid: d3f7a1c9e5b248c58f6a0d7b1c2e4f60, type: 3}
+- Class: 115
+  Script: {instanceID: 0}
+- Class: 137
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers:
+- AssemblyName: Assembly-CSharp
+  ClassName: EnemyDefinition
+Assets:
+- Assets/GameAssets/Enemys/enemy_01/enemy_01_mat.mat
+- Assets/GameAssets/Enemys/EnemyCatalog.asset
+- Assets/GameAssets/Enemys/enemy_01/enemy_01_tex.jpg
+- Assets/GameAssets/Enemys/enemy_01/enemy_01_prefab.prefab
+- Assets/GameAssets/Enemys/enemy_01/enemy_01_model.fbx
+Dependencies:
+- E:/FPSGame_Y1/FPSGame-Y1/Assets/StreamingAssets/PC/weapons
