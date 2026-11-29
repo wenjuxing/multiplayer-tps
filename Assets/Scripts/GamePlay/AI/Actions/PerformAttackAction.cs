@@ -23,6 +23,12 @@ public class PerformAttackAction : BTNode {
             return NodeState.Failure;
         }
 
+        // 目标离开攻击范围时主动结束分支，让根选择器重新评估并交还追击分支
+        float sqrDistance = (target.position - self.position).sqrMagnitude;
+        if (sqrDistance > attackBehaviour.AttackRange * attackBehaviour.AttackRange) {
+            return NodeState.Failure;
+        }
+
         // 停止寻路代理位移，并通知控制器在渲染帧保持平滑朝向目标
         if (blackboard.TryGet("Agent", out UnityEngine.AI.NavMeshAgent agent) && agent != null && agent.isOnNavMesh) {
             agent.isStopped = true;
@@ -34,7 +40,7 @@ public class PerformAttackAction : BTNode {
         if (attackBehaviour.CanAttack(self, target)) {
             attackBehaviour.ExecuteAttack(self, target, attackerNetId);
 
-            // 通过黑板注册的回调触发攻击动画（EnemyAI.TriggerAttackAnimation 注入）
+            // 通过黑板注册的回调触发攻击动画（EnemyAIBase.TriggerAttackAnimation 注入）
             Action triggerAnim = blackboard.Get<Action>("TriggerAttackAnim", null);
             triggerAnim?.Invoke();
         }

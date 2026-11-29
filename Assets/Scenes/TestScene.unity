@@ -665,7 +665,7 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   detectionRadius: 5
-  chaseRadius: 18
+  chaseRadius: 10
   patrolRadius: 12
   patrolWaitTime: 2.5
   tickInterval: 0.1
@@ -673,6 +673,10 @@ MonoBehaviour:
     attackRange: 1.5
     attackCooldown: 1
     damage: 20
+  moveTurnSpeed: 360
+  attackTurnSpeed: 720
+  brakeAngle: 90
+  minMoveSpeedFactor: 0.2
 --- !u!114 &882946082
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -700,7 +704,7 @@ NavMeshAgent:
   m_Enabled: 1
   m_AgentTypeID: 0
   m_Radius: 0.5
-  m_Speed: 3.5
+  m_Speed: 2
   m_Acceleration: 8
   avoidancePriority: 50
   m_AngularSpeed: 120

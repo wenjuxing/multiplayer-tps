@@ -1,11 +1,11 @@
-// 敌人网络实体控制器，负责管理行为树生命周期、感知系统、动画参数驱动与客户端状态镜像
+// 敌人 AI 抽象基类，负责通用行为树驱动、感知、寻路、转身与死亡处理，攻击策略由派生类提供
 using Mirror;
 using UnityEngine;
 using UnityEngine.AI;
 
 [RequireComponent(typeof(NavMeshAgent))]
 [RequireComponent(typeof(EnemyHealth))]
-public class EnemyAI : NetworkBehaviour {
+public abstract class EnemyAIBase : NetworkBehaviour {
     // 巡逻与感知半径参数
     [Header("AI Settings")]
     [SerializeField] private float detectionRadius = 10f;
@@ -15,13 +15,22 @@ public class EnemyAI : NetworkBehaviour {
     // 行为树固定决策间隔（秒），默认 10Hz 以解耦渲染帧率波动
     [SerializeField] private float tickInterval = 0.1f;
 
-    // 近战攻击配置
-    [Header("Combat Settings")]
-    [SerializeField] private MeleeAttackBehaviour meleeAttack = new MeleeAttackBehaviour(2f, 1.5f, 20);
+    // 转身控制参数：代理内置旋转已关闭，朝向与降速均由 EnemyAIBase 每帧计算
+    [Header("Turning Settings")]
+    // 追击与巡逻时朝向移动方向的转速（度/秒）
+    [SerializeField] private float moveTurnSpeed = 360f;
+    // 攻击时朝向目标的转速（度/秒）
+    [SerializeField] private float attackTurnSpeed = 720f;
+    // 朝向与移动方向夹角达到该值（度）时，移动速度降到最低比例
+    [SerializeField] private float brakeAngle = 90f;
+    // 夹角最大时保留的最低速度比例，不为 0 可让转身过程保持走路动画
+    [SerializeField] private float minMoveSpeedFactor = 0.2f;
 
     // 引用组件
     private NavMeshAgent agent;
     private EnemyHealth health;
+    // 场景配置的代理移动速度，作为转身降速的基准值
+    private float baseMoveSpeed;
     // 动画组件引用
     private Animator animator;
     private NetworkAnimator networkAnimator;
@@ -42,21 +51,28 @@ public class EnemyAI : NetworkBehaviour {
     // 缓存感知扫描检测数组
     private readonly Collider[] hitColliders = new Collider[16];
 
+    // 攻击策略由派生类提供，默认行为树的攻击分支会使用该策略
+    protected abstract IAttackBehaviour AttackBehaviour { get; }
+
     // 初始化基础组件引用
     private void Awake() {
         agent = GetComponent<NavMeshAgent>();
         health = GetComponent<EnemyHealth>();
+        // 记录场景中配置的移动速度，转身减速按比例缩放到该基准
+        baseMoveSpeed = agent.speed;
         // 在根节点查找 Animator 和 NetworkAnimator
         animator = GetComponent<Animator>();
         networkAnimator = GetComponent<NetworkAnimator>();
     }
 
-    // 服务端启动时初始化行为树与寻路代理
-    public override void OnStartServer() {
+    // 服务端启动时初始化行为树与寻路代理，并监听死亡事件
+    public sealed override void OnStartServer() {
         base.OnStartServer();
 
         // 记录出生点并在服务端启用导航代理
         agent.enabled = true;
+        // 关闭代理内置旋转，转身统一交给 UpdateFacingAndSpeed 控制
+        agent.updateRotation = false;
         isDead = false;
         float safeInterval = Mathf.Max(0.02f, tickInterval);
         // 加入随机初始偏移实现多 AI 错峰 Tick，防止同帧扎堆触发物理扫描
@@ -72,15 +88,15 @@ public class EnemyAI : NetworkBehaviour {
         // 注册动画触发回调，供子节点通过黑板触发攻击动画
         blackboard.Set<System.Action>("TriggerAttackAnim", TriggerAttackAnimation);
 
-        // 构建敌人行为树结构
-        BuildBehaviorTree();
+        // 构建行为树，攻击分支由派生类提供的策略决定
+        behaviorTreeRoot = BuildBehaviorTree();
 
         // 监听死亡事件
         health.Death += OnServerDeath;
     }
 
     // 客户端启动时禁用导航代理
-    public override void OnStartClient() {
+    public sealed override void OnStartClient() {
         base.OnStartClient();
 
         // 非 Host 的纯客户端禁用导航位移运算
@@ -89,28 +105,34 @@ public class EnemyAI : NetworkBehaviour {
         }
     }
 
-    // 组装行为树分支（攻击、追击、巡逻）
-    private void BuildBehaviorTree() {
-        // 1. 攻击分支：有目标 -> 在射程内 -> 执行攻击
-        Sequence attackSequence = new Sequence(
-            new HasTargetCondition(),
-            new InAttackRangeCondition(meleeAttack),
-            new PerformAttackAction(meleeAttack)
-        );
+    // 构建默认行为树，派生类可覆写整棵树或单个分支
+    protected virtual BTNode BuildBehaviorTree() {
+        // 根节点按攻击、追击、巡逻的优先级选择
+        return new Selector(BuildAttackBranch(), BuildChaseBranch(), BuildPatrolBranch());
+    }
 
-        // 2. 追击分支：有目标 -> 逼近目标
-        Sequence chaseSequence = new Sequence(
+    // 构建攻击分支：有目标 -> 在射程内 -> 执行攻击
+    protected virtual BTNode BuildAttackBranch() {
+        return new Sequence(
+            new HasTargetCondition(),
+            new InAttackRangeCondition(AttackBehaviour),
+            new PerformAttackAction(AttackBehaviour)
+        );
+    }
+
+    // 构建追击分支：有目标 -> 逼近目标
+    protected virtual BTNode BuildChaseBranch() {
+        return new Sequence(
             new HasTargetCondition(),
             new ChaseTargetAction()
         );
+    }
 
-        // 3. 巡逻分支：无目标或脱战时随机游走
-        Sequence patrolSequence = new Sequence(
+    // 构建巡逻分支：无目标或脱战时随机游走
+    protected virtual BTNode BuildPatrolBranch() {
+        return new Sequence(
             new RandomPatrolAction(patrolRadius, patrolWaitTime)
         );
-
-        // 根节点为优先级选择器
-        behaviorTreeRoot = new Selector(attackSequence, chaseSequence, patrolSequence);
     }
 
     // 服务端帧循环：连续朝向表现每帧插值，行为决策按固定时间步长执行，动画状态每帧同步
@@ -120,50 +142,85 @@ public class EnemyAI : NetworkBehaviour {
             return;
         }
 
-        // 连续表现（如攻击时平滑转向目标）保留在渲染帧以保证转身流畅
-        UpdateContinuousFacing();
+        // 连续表现（转身与转身降速）保留在渲染帧以保证动作流畅
+        UpdateFacingAndSpeed();
 
         // 固定步长累加器：使感知扫描与行为树决策独立于帧率波动
         float safeInterval = Mathf.Max(0.02f, tickInterval);
         tickTimer += Time.deltaTime;
-        if (tickTimer < safeInterval) {
-            // 在每帧同步移动动画，不受决策频率限制
-            UpdateWalkingAnimation();
-            return;
-        }
-
-        // 扣除步长并在卡顿后丢弃多余积累，防止出现连续追帧尖峰
-        tickTimer -= safeInterval;
         if (tickTimer >= safeInterval) {
-            tickTimer = 0f;
+            // 扣除步长并在卡顿后丢弃多余积累，防止出现连续追帧尖峰
+            tickTimer -= safeInterval;
+            if (tickTimer >= safeInterval) {
+                tickTimer = 0f;
+            }
+
+            // 固定节拍逻辑更新
+            LogicUpdate(safeInterval);
         }
 
+        // 行走动画每帧同步一次，不受决策频率限制
+        UpdateWalkingAnimation();
+    }
+
+    // 固定节拍逻辑更新：刷新目标并按行为树决策，最后交给派生类钩子追加逻辑
+    private void LogicUpdate(float step) {
         // 刷新目标
         UpdatePerception();
 
         // 驱动行为树决策
         behaviorTreeRoot.Tick(blackboard);
 
-        // 每个决策 Tick 后同步移动动画
-        UpdateWalkingAnimation();
+        // 派生类追加的固定节拍逻辑
+        OnLogicUpdate(step);
     }
 
-    // 攻击时朝向目标
-    private void UpdateContinuousFacing() {
-        if (!blackboard.Get("ShouldFaceTarget", false)) {
+    // 固定节拍下的扩展点，派生类可覆写追加逻辑（在感知与行为树之后调用）
+    protected virtual void OnLogicUpdate(float step) {
+    }
+
+    // 更新攻击和巡逻时的朝向
+    private void UpdateFacingAndSpeed() {
+        // 攻击时面向目标
+        if (blackboard.Get("ShouldFaceTarget", false)) {
+            Transform target = blackboard.Get<Transform>("Target", null);
+            if (target != null) {
+                Vector3 toTarget = target.position - transform.position;
+                toTarget.y = 0f;
+                TryRotateTowards(toTarget, attackTurnSpeed);
+            }
             return;
         }
 
-        Transform target = blackboard.Get<Transform>("Target", null);
-        if (target == null) {
+        // 取代理期望移动方向；降速会令期望速度趋近 0，此时退回路径转向点作为方向参考
+        Vector3 moveDirection = agent.desiredVelocity;
+        moveDirection.y = 0f;
+        if (moveDirection.sqrMagnitude < 0.04f) {
+            moveDirection = agent.steeringTarget - transform.position;
+            moveDirection.y = 0f;
+        }
+
+        // 无有效移动方向时保持朝向并恢复基准速度
+        if (!TryRotateTowards(moveDirection, moveTurnSpeed)) {
+            agent.speed = baseMoveSpeed;
             return;
         }
 
-        Vector3 direction = target.position - transform.position;
-        direction.y = 0f;
-        if (direction.sqrMagnitude > 0.001f) {
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), 720f * Time.deltaTime);
+        // 夹角越大移动越慢：正对时全速，夹角达到 brakeAngle 时降到最低比例；brakeAngle 下限 1 防止除零
+        float angle = Vector3.Angle(transform.forward, moveDirection);
+        float speedFactor = Mathf.Lerp(1f, minMoveSpeedFactor, Mathf.Clamp01(angle / Mathf.Max(1f, brakeAngle)));
+        agent.speed = baseMoveSpeed * speedFactor;
+    }
+
+    // 朝指定水平方向平滑旋转
+    private bool TryRotateTowards(Vector3 direction, float turnSpeed) {
+        // 方向过短时保持当前朝向，避免原点重合时朝向抖动
+        if (direction.sqrMagnitude < 0.001f) {
+            return false;
         }
+
+        transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.deltaTime);
+        return true;
     }
 
     // 更新行走动画
@@ -175,8 +232,8 @@ public class EnemyAI : NetworkBehaviour {
         animator.SetBool(WalkingHash, isWalking);
     }
 
-    // 触发攻击动画
-    private void TriggerAttackAnimation() {
+    // 触发攻击动画，派生类可覆写为其他表现
+    protected virtual void TriggerAttackAnimation() {
         if (networkAnimator != null) {
             networkAnimator.SetTrigger(AttackHash);
         } else if (animator != null) {
@@ -232,8 +289,8 @@ public class EnemyAI : NetworkBehaviour {
         return closest;
     }
 
-    // 服务端响应死亡事件
-    private void OnServerDeath() {
+    // 服务端响应死亡事件，派生类可覆写追加表现
+    protected virtual void OnServerDeath() {
         isDead = true;
 
         if (agent != null && agent.isOnNavMesh) {
