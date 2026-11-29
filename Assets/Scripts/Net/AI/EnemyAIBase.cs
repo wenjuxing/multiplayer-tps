@@ -1,4 +1,5 @@
 // 敌人 AI 抽象基类，负责通用行为树驱动、感知、寻路、转身与死亡处理，攻击策略由派生类提供
+using System.Collections;
 using Mirror;
 using UnityEngine;
 using UnityEngine.AI;
@@ -25,6 +26,11 @@ public abstract class EnemyAIBase : NetworkBehaviour {
     [SerializeField] private float brakeAngle = 90f;
     // 夹角最大时保留的最低速度比例，不为 0 可让转身过程保持走路动画
     [SerializeField] private float minMoveSpeedFactor = 0.2f;
+
+    // 尸体清理设置
+    [Header("Death Settings")]
+    // 死亡后尸体保留的时间（秒），到时由服务端销毁网络对象
+    [SerializeField] private float corpseLifetime = 3f;
 
     // 引用组件
     private NavMeshAgent agent;
@@ -309,6 +315,15 @@ public abstract class EnemyAIBase : NetworkBehaviour {
         }
 
         Debug.Log($"[EnemyAI] Enemy netId={netId} 已死亡，AI行为树停止");
+
+        // 延迟移除尸体，客户端随网络销毁同步消失
+        StartCoroutine(DestroyCorpseAfterDelay());
+    }
+
+    // 等待尸体保留时间后销毁网络对象
+    private IEnumerator DestroyCorpseAfterDelay() {
+        yield return new WaitForSeconds(corpseLifetime);
+        NetworkServer.Destroy(gameObject);
     }
 
     // 清理事件监听

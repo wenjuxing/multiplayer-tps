@@ -40,11 +40,20 @@ public sealed class CharacterNetworkManager : NetworkManager
             Debug.LogError($"[CharacterNetworkManager] 无法加载玩家根预制体 Resources/{PlayerPrefabResourcePath}。", this);
     }
 
-    // 服务端启动时为场景出生点生成敌人
+    // 服务端启动时开始按出生点周期生成敌人
     public override void OnStartServer()
     {
         base.OnStartServer();
-        enemySpawner.SpawnAll();
+        enemySpawner.StartSpawning();
+    }
+
+    // 服务端每帧推进敌人生成计时
+    public override void Update()
+    {
+        base.Update();
+        // 非单例管理器不持有生成器，无需推进
+        if (enemySpawner != null)
+            enemySpawner.Tick(Time.deltaTime);
     }
 
     // 接收连接的玩家生成请求
