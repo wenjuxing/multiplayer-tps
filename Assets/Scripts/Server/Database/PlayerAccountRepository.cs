@@ -8,8 +8,8 @@ internal sealed class PlayerAccountRepository {
     // 单次数据库操作的超时时间，避免数据库不可用时请求长时间挂起。
     private const int CommandTimeoutSeconds = 5;
 
-    // 查询账号时显式读取的列，避免表结构变化影响映射。
-    private const string AccountColumns = "id, username, password_hash, created_at";
+    // 查询账号时显式读取的列，别名与实体属性保持一致。
+    private const string AccountColumns = "id, username, password_hash AS PasswordHash, created_at AS CreatedAt";
 
     // 连接工厂，每次操作从连接池取用连接。
     private readonly MySqlConnectionFactory connectionFactory;

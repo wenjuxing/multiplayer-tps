@@ -4,7 +4,7 @@ MultiPlayer-TPS 是一个使用 Unity 6（`6000.3.6f1`）和 C# 开发的多人�
 
 ## 本地体验
 
-用 Unity 打开 [TestScene](Assets/Scenes/TestScene.unity)，进入 Play Mode 后通过 Mirror 面板启动 Host。若本地尚未构建角色资源包，先运行 `Tools > Build AssetBundles`。
+用 Unity 打开 [TestScene](Assets/Scenes/TestScene.unity)，进入 Play Mode 后通过登录界面连接服务端；编辑器内仍可用 Mirror 面板启动 Host 调试。若本地尚未构建角色资源包，先运行 `Tools > Build AssetBundles`。服务端需要数据库连接串与 `/etc/fpsgame/server-keys.json`，配置方式见 [部署说明](Tools/deploy/README.md)。
 
 ## 构建
 

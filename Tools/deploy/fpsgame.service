@@ -8,6 +8,7 @@ Type=simple
 User=game
 Group=game
 WorkingDirectory=/opt/fpsgame
+EnvironmentFile=-/etc/fpsgame/db.env
 ExecStart=/opt/fpsgame/FPSGame-Y1.x86_64 -batchmode -nographics -logFile /var/log/fpsgame/server.log
 Restart=always
 RestartSec=5

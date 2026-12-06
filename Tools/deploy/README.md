@@ -64,6 +64,28 @@ Unity 的 `Tools > FPSGame-Y1` 菜单调用编辑器构建工具，服务端产�
 - 服务器上 `ubuntu` 用户可免密 `sudo`（腾讯云镜像默认满足）
 - 腾讯云控制台防火墙已放行 **UDP 7777**
 
+## 账号登录配置
+
+服务端启动时会读取以下配置；缺失时服务端仍会运行，但登录与注册返回“服务暂不可用”。
+
+### 数据库连接串
+
+- 线上使用 `/etc/fpsgame/db.env`，由 systemd 的 `EnvironmentFile` 读取；文件权限建议 `600`，不要提交到仓库，也不要写进 Unity 场景或 AssetBundle。
+- 文件内容示例（按实际数据库账号替换）：
+
+  ```bash
+  FPSGAME_DB_CONNECTION=Server=127.0.0.1;Port=3306;Database=tpsgame;User ID=tpsgame_app;Password=替换为实际密码;
+  ```
+
+- 本地开发可设置环境变量 `FPSGAME_DB_CONNECTION`，或把连接串写入 `Application.persistentDataPath/db_connection.txt`；也可用 `FPSGAME_DB_CONNECTION_FILE` 指向其他文件。
+- `/etc/fpsgame` 目录建议权限 `700`，只允许服务运行用户与管理员访问。
+
+### 加密密钥
+
+- 服务端密钥文件固定为 `/etc/fpsgame/server-keys.json`。首次可用 Unity 的 `EncryptionTransport` inspector 的 Generate Key Pair 生成，或执行 `Tools > FPSGame-Y1 > Set Up Player Authentication`。
+- 文件权限建议 `600`，属主为运行服务的用户（默认 `game`）。不要放在 `/opt/fpsgame` 软链指向的版本目录内，发布时会被替换。
+- 客户端信任列表使用同一份公钥指纹；轮换密钥后必须重新出客户端，指纹不匹配的客户端会中止连接，不发送账号凭据。
+
 ## 服务端常用命令（SSH 上去之后）
 
 ```bash

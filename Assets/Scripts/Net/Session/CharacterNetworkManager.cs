@@ -90,11 +90,14 @@ public sealed class CharacterNetworkManager : NetworkManager
         return NetworkServer.AddPlayerForConnection(connection, player);
     }
 
-    // 清理断开连接的玩家生成标记
+    // 清理断开连接的玩家生成标记和等待中的认证请求
     public override void OnServerDisconnect(NetworkConnectionToClient connection)
     {
-        if (connection != null)
+        if (connection != null) {
             playerSpawner.Cancel(connection.connectionId);
+            if (authenticator is AccountAuthenticator accountAuthenticator)
+                accountAuthenticator.HandleServerDisconnect(connection);
+        }
         base.OnServerDisconnect(connection);
     }
 
