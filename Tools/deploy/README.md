@@ -71,11 +71,13 @@ Unity 的 `Tools > FPSGame-Y1` 菜单调用编辑器构建工具，服务端产�
 ### 数据库连接串
 
 - 线上使用 `/etc/fpsgame/db.env`，由 systemd 的 `EnvironmentFile` 读取；文件权限建议 `600`，不要提交到仓库，也不要写进 Unity 场景或 AssetBundle。
-- 文件内容示例（按实际数据库账号替换）：
+- 文件内容示例（按实际数据库账号替换；线上 LighthouseDB 填实例概要页的内网地址）：
 
   ```bash
-  FPSGAME_DB_CONNECTION=Server=127.0.0.1;Port=3306;Database=tpsgame;User ID=tpsgame_app;Password=替换为实际密码;
+  FPSGAME_DB_CONNECTION=Server=<数据库内网地址>;Port=3306;Database=tpsgame;User ID=tpsgame_app;Password=替换为实际密码;
   ```
+
+- 首次接入新数据库时，先执行 `Tools/deploy/sql/init-lighthouse-db.sql` 创建 `tpsgame` 库、`tpsgame_app` 账号和 `player_account` 表。
 
 - 本地开发可设置环境变量 `FPSGAME_DB_CONNECTION`，或把连接串写入 `Application.persistentDataPath/db_connection.txt`；也可用 `FPSGAME_DB_CONNECTION_FILE` 指向其他文件。
 - `/etc/fpsgame` 目录建议权限 `700`，只允许服务运行用户与管理员访问。

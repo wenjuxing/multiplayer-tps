@@ -26,6 +26,8 @@ internal sealed class AccountService {
     internal async Task<LoginOutcome> LoginAsync(string username, string password, CancellationToken cancellationToken) {
         // 统一用户名格式并校验输入。
         string normalized = AccountRules.NormalizeUsername(username);
+
+        //校验用户名和密码格式
         if (!AccountRules.IsValidUsername(normalized) || !AccountRules.IsValidPassword(password))
             return new LoginOutcome(LoginResult.InvalidInput);
 
@@ -43,6 +45,7 @@ internal sealed class AccountService {
                 return new LoginOutcome(LoginResult.InvalidCredentials);
             }
 
+            //校验密码哈希
             bool matches = await passwordHasher.VerifyAsync(password, account.PasswordHash);
             if (!matches) {
                 attemptLimiter.RecordFailure(normalized);
