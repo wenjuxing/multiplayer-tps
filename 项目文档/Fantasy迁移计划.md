@@ -136,7 +136,7 @@ git mv ProjectSettings Client/ProjectSettings
   "name": "com.fpsgame.shared",
   "version": "0.1.0",
   "displayName": "FPSGame Shared",
-  "unity": "2022.3",
+  "unity": "6000.3",
   "dependencies": {}
 }
 ```
