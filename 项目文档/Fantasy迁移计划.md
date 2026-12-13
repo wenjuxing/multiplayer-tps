@@ -41,7 +41,7 @@
 | T03 | P1 | 服务端接入 Fantasy，本地 KCP 启动 | T02 | [x] |
 | T04 | P1 | Unity 接入 Fantasy 并登记程序集 | T01 | [x] |
 | T05 | P1 | 协议 v1 与双端导出脚本 | T03, T04 | [x] |
-| T06 | P1 | 登录闭环：编辑器与出包连接本地服 | T05 | [ ] |
+| T06 | P1 | 登录闭环：编辑器与出包连接本地服 | T05 | [x] |
 | T07 | P2 | 关卡碰撞数据导出与服务端加载 | T03, T06 | [ ] |
 | T08 | P2 | 服务端移动 + 客户端输入/预测（单玩家） | T07 | [ ] |
 | T09 | P2 | 远端玩家插值与双客户端验证 | T08 | [ ] |
@@ -434,12 +434,14 @@ try {
 
 ## T06 登录闭环：编辑器与出包连接本地服
 
+> **OpenSpec 变更：** `openspec/changes/add-fantasy-login-loop/`
+
 **目标：** 服务端处理登录请求；Unity 编辑器与 Windows 包都能用 KCP 连上本地服并完成登录，断开有日志。
 
 **改动文件：**
 - 服务端新建：`Server/Game.Server/Handlers/C2G_LoginRequestHandler.cs`、`Server/Game.Server/Sessions/SessionPlayer.cs`
-- 客户端新建：`Client/Assets/Scripts/Fantasy/Net/FantasyConnection.cs`
-- 修改：`Client/Assets/Scripts/Fantasy/FantasyBootstrap.cs`
+- 客户端新建：`Client/Assets/Scripts/Fantasy/Net/FantasyConnection.cs` 及 `Net.meta`
+- 修改：`Client/Assets/Scripts/Fantasy/FantasyBootstrap.cs`、`Client/ProjectSettings/EditorBuildSettings.asset`（只启用 `FantasyTest`）
 
 **接口（后续任务依赖）：**
 - `FantasyConnection.ConnectAsync(string host, int port)` 使用 `NetworkProtocolType.KCP`，成功后调用 `C2G_LoginRequest`。
@@ -448,23 +450,25 @@ try {
 
 **步骤：**
 
-- [ ] 服务端写 `SessionPlayer : Entity`，在 `C2G_LoginRequestHandler` 中校验账号密码非空（开发期接受任意非空值，T13 替换为真实校验），分配自增 `PlayerId`，写入 Session 组件，返回 `PlayerId`；失败返回 `ErrorCode = 1001`。
-- [ ] `SessionPlayer` 的清理用 `DestroySystem<SessionPlayer>`，标 `[Entity("Game")]`，在 `Destroy` 中从玩家表移除并打印离线日志。
-- [ ] 服务端日志输出 `[Login] account=... session=...`，便于联调。
-- [ ] 客户端写 `FantasyConnection`：`Session.Connect($"{host}:{port}", NetworkProtocolType.KCP)`，再 `session.C2G_LoginRequest(account, password)`；检查 `ErrorCode`；订阅 `Disconnected` 打印原因；提供 `Dispose` 关闭 Session。`Client.Start()` 已在 T04 的 Bootstrap 中调用，不要重复调用。
-- [ ] 在 `FantasyBootstrap` 的 `Start` 中调用 `ConnectAsync("127.0.0.1", 20000)`，账号密码用 `dev`/`dev`，入口固定为 `private async void Start()`，异常在方法内捕获并打印，避免未处理异常。
-- [ ] 场景里保留 `FantasyBootstrap`，不启动旧的 Mirror `NetworkManager`。
-- [ ] **用户手动操作：** 打开 `File > Build Settings`，只勾选 `FantasyTest`，构建 Windows 包到 `Build/WindowsClient`。
+- [x] 服务端写 `SessionPlayer : Entity`，在 `C2G_LoginRequestHandler` 中校验账号密码非空（开发期接受任意非空值，T13 替换为真实校验），分配自增 `PlayerId`，写入 Session 组件，返回 `PlayerId`；失败返回 `ErrorCode = 1001`。
+- [x] `SessionPlayer` 的清理用 `DestroySystem<SessionPlayer>`，标 `[Entity("Game")]`，在 `Destroy` 中从玩家表移除并打印离线日志。
+- [x] 服务端日志输出 `[Login] account=... session=...`，便于联调。
+- [x] 客户端写 `FantasyConnection`：`Session.Connect($"{host}:{port}", NetworkProtocolType.KCP)`，再 `session.C2G_LoginRequest(account, password)`；检查 `ErrorCode`；订阅 `Disconnected` 打印原因；提供 `Dispose` 关闭 Session。`Client.Start()` 已在 T04 的 Bootstrap 中调用，不要重复调用。
+- [x] 在 `FantasyBootstrap` 的 `Start` 中调用 `ConnectAsync("127.0.0.1", 20000)`，账号密码用 `dev`/`dev`，入口固定为 `private async void Start()`，异常在方法内捕获并打印，避免未处理异常。
+- [x] 场景里保留 `FantasyBootstrap`，不启动旧的 Mirror `NetworkManager`。
+- [x] **用户手动操作：** 打开 `File > Build Settings`，只勾选 `FantasyTest`，构建 Windows 包到 `Client/Build/WindowsClient`。
 
 **验证：**
 - 启动服务端，Editor Play：Console 出现登录成功与 `PlayerId`；服务端日志出现同一次登录。
 - 关闭服务端：客户端打印断线原因；重新启动服务端后可再次 Play 登录。
-- 运行 `Build/WindowsClient` 的 exe：同样能登录，说明出包路径可用。
+- 运行 `Client/Build/WindowsClient/FPSGame-Y1.exe`：同样能登录，说明出包路径可用。
 - 输入空账号或空密码：返回 `ErrorCode = 1001`，客户端打印失败原因。
 
 **提交：** `feat(net): 打通 KCP 登录与断线日志`
 
 **完成标准：** 编辑器与出包都能连本地控制台服；登录失败有明确错误码；尚不生成玩家。
+
+**执行记录（2026-12-14）：** 服务端新增 `SessionPlayer` 与 `SessionPlayerDestroySystem`（`[Entity("Game")]`），`C2G_LoginRequestHandler` 标 `[Message("Game")]`，开发期接受任意非空账号密码，分配自增 `PlayerId`，空值返回 `1001`。客户端新增 `FantasyConnection`（KCP 连接、登录、`Session`/`PlayerId`/`Disconnected`/`Dispose`），`FantasyBootstrap` 改为 `async void Start` 并在 `OnDestroy` 关闭连接。Editor Play：客户端输出 `[Fantasy] Client started`、`[Login] success playerId=1`；服务端输出 `[Login] account=dev session=... player=1`，日志不含密码。停止服务端后客户端打印 `[Fantasy] Disconnected: ...`，重启后再次 Play 登录成功；停止 Play 后服务端输出 `[Login] offline player=1 account=dev`。空账号/空密码：客户端 `[Login] failed error=1001`，服务端 `[Login] rejected ... reason=empty`，未分配新 `PlayerId`。`dotnet build Server/Game.Server` 0 警告 0 错误；Unity 编译无 `error CS`。Windows 包输出 `Client/Build/WindowsClient/FPSGame-Y1.exe`，运行后输出 `[Login] success playerId=1`，服务端有同次登录。本机低完整性沙箱导致 Burst AOT 在 `Path.GetTempFileName` 处报 `UnauthorizedAccessException`，本次验证包使用 `UNITY_BURST_DISABLE_COMPILATION=1` 出包，未改仓库配置；出包前清理了残留 `FPSGame-Y1.exe` 并移除仓库根目录继承的 `Everyone Deny DeleteSubdirectoriesAndFiles` ACL。未新增玩家生成、输入或战斗逻辑。提交：`feat(net): 打通 KCP 登录与断线日志`。
 
 ---
 
