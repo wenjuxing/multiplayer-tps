@@ -19,7 +19,7 @@
     .\deploy.ps1                                  # 部署默认构建目录
     .\deploy.ps1 -InstallService                  # 安装或更新 fpsgame.service
     .\deploy.ps1 -Rollback                        # 回滚到历史版本
-    .\deploy.ps1 -BuildDir "E:\...\Build\LinuxServer" -Keep 3
+    .\deploy.ps1 -BuildDir "E:\...\Client\Build\LinuxServer" -Keep 3
     .\deploy.ps1 -WithDebugSymbols                # 保留调试符号
 #>
 # 部署地址、构建输出、服务端口和回滚选项
@@ -48,7 +48,7 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
 # 查找构建目录并检查本地部署工具、密钥和脚本
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
-if ([string]::IsNullOrWhiteSpace($BuildDir)) { $BuildDir = Join-Path $repoRoot "Build\LinuxServer" }
+if ([string]::IsNullOrWhiteSpace($BuildDir)) { $BuildDir = Join-Path $repoRoot "Client\Build\LinuxServer" }
 
 $remoteShLocal = Join-Path $PSScriptRoot "deploy-remote.sh"
 $unitFileLocal = Join-Path $PSScriptRoot "fpsgame.service"

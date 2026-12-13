@@ -36,7 +36,7 @@
 
 | # | 阶段 | 任务 | 依赖 | 状态 |
 | --- | --- | --- | --- | --- |
-| T01 | P0 | 拆分 `Client/` 与 `Server/` 目录 | — | [ ] |
+| T01 | P0 | 拆分 `Client/` 与 `Server/` 目录 | — | [x] |
 | T02 | P0 | 建立 Shared 包与服务端控制台骨架 | T01 | [ ] |
 | T03 | P1 | 服务端接入 Fantasy，本地 KCP 启动 | T02 | [ ] |
 | T04 | P1 | Unity 接入 Fantasy 并登记程序集 | T01 | [ ] |
@@ -105,6 +105,8 @@ git mv ProjectSettings Client/ProjectSettings
 **提交：** `chore: 拆分 Client 与 Server 目录`
 
 **完成标准：** Unity 工程在 `Client/` 下可正常打开与构建，仓库根目录不再有 `Assets/`，且没有提前创建服务端代码。
+
+**执行记录（2026-12-13）：** 已用 `git mv` 搬迁 3111 个 `Assets` 受跟踪文件、`Packages`、`ProjectSettings` 与 Mirror 转换标记；Unity `6000.3.6f1` 批处理导入无编译错误，`TestScene` 加载 9 个根对象，`Build AssetBundles` 成功输出到 `Client/Assets/StreamingAssets/PC/`。提交：`chore: 拆分 Client 与 Server 目录`。
 
 ---
 

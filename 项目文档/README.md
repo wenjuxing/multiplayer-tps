@@ -1,6 +1,6 @@
 # 项目文档
 
-本目录与 `Assets/` 平级，存放**项目规范文档**。因为不在 `Assets/` 下，Unity 不会导入它，
+本目录与 `Client/` 平级，存放**项目规范文档**。因为不在 `Client/Assets/` 下，Unity 不会导入它，
 也不会被 AssetsBundle / 出包流程带上。
 
 ## 索引
@@ -20,4 +20,4 @@
 - **出包 / 切地址**：Unity 菜单 **Tools → FPSGame-Y1**（面板快捷键 **Ctrl+Shift+B**）
   客户端打包 / 服务端打包 / 双端同时出包 / 切换本地·真实服地址 —— 详见
   [Skills/出包与发布流程.md](Skills/出包与发布流程.md) 第 2 节
-- **发布到腾讯云**：`Tools/deploy/deploy.ps1`（输出目录由上面的面板固定为 `Build\LinuxServer`）
+- **发布到腾讯云**：`Tools/deploy/deploy.ps1`（输出目录由上面的面板固定为 `Client\Build\LinuxServer`）

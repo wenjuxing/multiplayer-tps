@@ -1,6 +1,6 @@
 # AI 行为树
 
-本文介绍项目中敌人 AI 行为树的结构与运行原理，代码位于 [Assets/Scripts/GamePlay/AI](../Assets/Scripts/GamePlay/AI/)；通用行为由抽象基类 [EnemyAIBase.cs](../Assets/Scripts/Net/AI/EnemyAIBase.cs) 驱动，当前近战敌人 [MeleeEnemyAI.cs](../Assets/Scripts/Net/AI/MeleeEnemyAI.cs) 提供攻击策略。敌人系统的整体组成、生命周期、网络同步与扩展方式见 [敌人系统设计.md](敌人系统设计.md)。
+本文介绍项目中敌人 AI 行为树的结构与运行原理，代码位于 [Client/Assets/Scripts/GamePlay/AI](../Client/Assets/Scripts/GamePlay/AI/)；通用行为由抽象基类 [EnemyAIBase.cs](../Client/Assets/Scripts/Net/AI/EnemyAIBase.cs) 驱动，当前近战敌人 [MeleeEnemyAI.cs](../Client/Assets/Scripts/Net/AI/MeleeEnemyAI.cs) 提供攻击策略。敌人系统的整体组成、生命周期、网络同步与扩展方式见 [敌人系统设计.md](敌人系统设计.md)。
 
 ## 1. 设计思路
 
@@ -16,18 +16,18 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| [NodeState.cs](../Assets/Scripts/GamePlay/AI/BehaviorTree/NodeState.cs) | 节点运行状态枚举 |
-| [BTNode.cs](../Assets/Scripts/GamePlay/AI/BehaviorTree/BTNode.cs) | 所有节点的抽象基类，统一生命周期 |
-| [Blackboard.cs](../Assets/Scripts/GamePlay/AI/BehaviorTree/Blackboard.cs) | 泛型键值共享数据 |
-| [Sequence.cs](../Assets/Scripts/GamePlay/AI/BehaviorTree/Composites/Sequence.cs) | 顺序组合节点 |
-| [Selector.cs](../Assets/Scripts/GamePlay/AI/BehaviorTree/Composites/Selector.cs) | 优先级选择组合节点 |
-| [BTAction.cs](../Assets/Scripts/GamePlay/AI/BehaviorTree/Nodes/BTAction.cs) | 委托式动作叶子节点 |
-| [BTCondition.cs](../Assets/Scripts/GamePlay/AI/BehaviorTree/Nodes/BTCondition.cs) | 委托式条件叶子节点 |
-| [EnemyAIBase.cs](../Assets/Scripts/Net/AI/EnemyAIBase.cs) | 敌人 AI 抽象基类：生命周期、感知、转身降速、决策节拍与默认行为树组装 |
-| [MeleeEnemyAI.cs](../Assets/Scripts/Net/AI/MeleeEnemyAI.cs) | 近战敌人派生类：向基类提供近战攻击策略 |
-| [Conditions/](../Assets/Scripts/GamePlay/AI/Conditions/) | 当前敌人使用的条件节点 |
-| [Actions/](../Assets/Scripts/GamePlay/AI/Actions/) | 当前敌人使用的动作节点 |
-| [Combat/](../Assets/Scripts/GamePlay/AI/Combat/) | 攻击策略接口与近战实现 |
+| [NodeState.cs](../Client/Assets/Scripts/GamePlay/AI/BehaviorTree/NodeState.cs) | 节点运行状态枚举 |
+| [BTNode.cs](../Client/Assets/Scripts/GamePlay/AI/BehaviorTree/BTNode.cs) | 所有节点的抽象基类，统一生命周期 |
+| [Blackboard.cs](../Client/Assets/Scripts/GamePlay/AI/BehaviorTree/Blackboard.cs) | 泛型键值共享数据 |
+| [Sequence.cs](../Client/Assets/Scripts/GamePlay/AI/BehaviorTree/Composites/Sequence.cs) | 顺序组合节点 |
+| [Selector.cs](../Client/Assets/Scripts/GamePlay/AI/BehaviorTree/Composites/Selector.cs) | 优先级选择组合节点 |
+| [BTAction.cs](../Client/Assets/Scripts/GamePlay/AI/BehaviorTree/Nodes/BTAction.cs) | 委托式动作叶子节点 |
+| [BTCondition.cs](../Client/Assets/Scripts/GamePlay/AI/BehaviorTree/Nodes/BTCondition.cs) | 委托式条件叶子节点 |
+| [EnemyAIBase.cs](../Client/Assets/Scripts/Net/AI/EnemyAIBase.cs) | 敌人 AI 抽象基类：生命周期、感知、转身降速、决策节拍与默认行为树组装 |
+| [MeleeEnemyAI.cs](../Client/Assets/Scripts/Net/AI/MeleeEnemyAI.cs) | 近战敌人派生类：向基类提供近战攻击策略 |
+| [Conditions/](../Client/Assets/Scripts/GamePlay/AI/Conditions/) | 当前敌人使用的条件节点 |
+| [Actions/](../Client/Assets/Scripts/GamePlay/AI/Actions/) | 当前敌人使用的动作节点 |
+| [Combat/](../Client/Assets/Scripts/GamePlay/AI/Combat/) | 攻击策略接口与近战实现 |
 
 ## 3. 节点模型
 
@@ -81,7 +81,7 @@ flowchart TD
 
 叶子节点是行为的实际执行者，分为两类：
 
-- **条件节点**：只返回 `Success` 或 `Failure`，不返回 `Running`。例如 [HasTargetCondition.cs](../Assets/Scripts/GamePlay/AI/Conditions/HasTargetCondition.cs) 检查黑板中的目标是否存在且存活，[InAttackRangeCondition.cs](../Assets/Scripts/GamePlay/AI/Conditions/InAttackRangeCondition.cs) 检查目标是否在攻击策略的射程内。
+- **条件节点**：只返回 `Success` 或 `Failure`，不返回 `Running`。例如 [HasTargetCondition.cs](../Client/Assets/Scripts/GamePlay/AI/Conditions/HasTargetCondition.cs) 检查黑板中的目标是否存在且存活，[InAttackRangeCondition.cs](../Client/Assets/Scripts/GamePlay/AI/Conditions/InAttackRangeCondition.cs) 检查目标是否在攻击策略的射程内。
 - **动作节点**：执行具体行为。持续行为返回 `Running`，在 `OnEnter` / `OnExit` 中获取和释放状态。例如 `ChaseTargetAction` 持续追击，`RandomPatrolAction` 完成一轮巡逻后返回 `Success`。
 
 项目还提供 `BTAction` 和 `BTCondition` 两个委托式封装，可以在不新建类的情况下组合简单行为；当前敌人树使用的是独立节点类。
@@ -148,7 +148,7 @@ flowchart TD
 | `CanAttack` | 判断冷却与距离是否满足出手条件 |
 | `ExecuteAttack` | 结算一次攻击伤害 |
 
-当前实现为 [MeleeAttackBehaviour.cs](../Assets/Scripts/GamePlay/AI/Combat/MeleeAttackBehaviour.cs)：在射程内且冷却就绪时，对目标的 `PlayerHealth` 造成伤害并刷新冷却。射程、冷却、伤害为序列化字段，可在 Inspector 中配置。`InAttackRangeCondition` 和 `PerformAttackAction` 只依赖接口；派生敌人类型在 `AttackBehaviour` 属性中返回不同实现即可切换攻击方式，无需改动树或节点。当前 `MeleeEnemyAI` 返回的就是上面的近战策略实例。
+当前实现为 [MeleeAttackBehaviour.cs](../Client/Assets/Scripts/GamePlay/AI/Combat/MeleeAttackBehaviour.cs)：在射程内且冷却就绪时，对目标的 `PlayerHealth` 造成伤害并刷新冷却。射程、冷却、伤害为序列化字段，可在 Inspector 中配置。`InAttackRangeCondition` 和 `PerformAttackAction` 只依赖接口；派生敌人类型在 `AttackBehaviour` 属性中返回不同实现即可切换攻击方式，无需改动树或节点。当前 `MeleeEnemyAI` 返回的就是上面的近战策略实例。
 
 ## 6. 运行流程
 

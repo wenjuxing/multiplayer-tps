@@ -27,7 +27,7 @@ Unity 的 `Tools > FPSGame-Y1` 菜单调用编辑器构建工具，服务端产�
 ```powershell
 # 0) 先在 Unity 出包：菜单 Tools -> FPSGame-Y1 -> 打包服务端 (Linux Server)
 #    （面板快捷键 Ctrl+Shift+B；会在出包前自动检查残留进程，并自动补设 Server 子目标）
-#    输出固定在 Build\LinuxServer，不需要手选目录
+#    输出固定在 Client\Build\LinuxServer，不需要手选目录
 
 # 1) 首次：安装 systemd 单元并发布
 .\Tools\deploy\deploy.ps1 -InstallService
@@ -50,7 +50,7 @@ Unity 的 `Tools > FPSGame-Y1` 菜单调用编辑器构建工具，服务端产�
 | `-Server` | `43.142.103.57` | 服务器公网 IP |
 | `-User` | `ubuntu` | 登录用户（需免密 sudo） |
 | `-KeyPath` | `%USERPROFILE%\.ssh\G1.pem` | SSH 私钥 |
-| `-BuildDir` | `<repo>\Build\LinuxServer` | 构建产物目录 |
+| `-BuildDir` | `<repo>\Client\Build\LinuxServer` | 构建产物目录 |
 | `-ExeName` | `FPSGame-Y1.x86_64` | 可执行文件名，找不到会自动识别 `*.x86_64` |
 | `-Keep` | `5` | 服务器上保留的历史版本数 |
 | `-WithDebugSymbols` | 关 | 默认排除 `*_s.debug` / `*.pdb`，可让包小一半 |
@@ -100,6 +100,6 @@ ls -1dt /opt/fpsgame-*                  # 看所有版本
 
 ## 注意
 
-- 构建产物目录不要放进 `Assets/`，否则 Unity 会去导入这些文件
+- 构建产物目录不要放进 `Client/Assets/`，否则 Unity 会去导入这些文件
 - 重新构建客户端/服务端前先关掉正在运行的旧进程，否则会报 “文件正在被使用”
 - `*.pem` 私钥已在根 `.gitignore` 中排除，不要提交

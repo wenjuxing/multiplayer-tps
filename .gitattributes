@@ -1,7 +1,7 @@
 # ===========================================================================
-# Unity 工程 .gitattributes
+# 仓库级 .gitattributes
 # 适配工程：FPSGame-Y1（Unity 6000.3.6f1）
-# 放置位置：Unity 工程根目录（与 Assets/ 同级）
+# 放置位置：仓库根目录（Client/ 与 Server/ 共用）
 #
 # 必须在第一次 git add 之前就位！
 # 一旦二进制文件以普通 blobs 形式进入历史，后续需用 git lfs migrate 重写历史

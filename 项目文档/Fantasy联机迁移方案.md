@@ -190,12 +190,12 @@ dotnet publish Server/Game.Server -c Release -r linux-x64 --self-contained -o Bu
 
 | 程序集 | 位置 | 引用 | 是否注册 Fantasy |
 | --- | --- | --- | --- |
-| `FPSGame.Net` | `Assets/Scripts/Net` | `Fantasy-Next.Unity`、`FPSGame.Shared` | 是 |
-| `FPSGame.Generated` | `Assets/Scripts/Generated` | `Fantasy-Next.Unity` | 是 |
-| `FPSGame.GamePlay` | `Assets/Scripts/GamePlay` | `FPSGame.Net`、`FPSGame.Generated`、`FPSGame.Shared` | 否 |
-| `FPSGame.Editor` | `Assets/Editor` | 上述 + UnityEditor | 否 |
+| `FPSGame.Net` | `Client/Assets/Scripts/Net` | `Fantasy-Next.Unity`、`FPSGame.Shared` | 是 |
+| `FPSGame.Generated` | `Client/Assets/Scripts/Generated` | `Fantasy-Next.Unity` | 是 |
+| `FPSGame.GamePlay` | `Client/Assets/Scripts/GamePlay` | `FPSGame.Net`、`FPSGame.Generated`、`FPSGame.Shared` | 否 |
+| `FPSGame.Editor` | `Client/Assets/Editor` | 上述 + UnityEditor | 否 |
 
-3. 菜单 **Fantasy → 程序集注册** 打开两个程序集开关，提交生成的文件：`Assets/Fantasy/Resources/FantasySettings.asset`、`Assets/Fantasy/link.xml`、对应目录的 `csc.rsp`。
+3. 菜单 **Fantasy → 程序集注册** 打开两个程序集开关，提交生成的文件：`Client/Assets/Fantasy/Resources/FantasySettings.asset`、`Assets/Fantasy/link.xml`、对应目录的 `csc.rsp`。
 4. 保留 Mirror 资源但不要启动 `NetworkManager`；Mirror 在 P4 阶段整体移除。
 
 ### 5.2 客户端启动
@@ -423,7 +423,7 @@ dotnet run --project Tools/ProtocolExport/ProtocolExport -- `
 ### P4 业务迁移与移除 Mirror
 
 - 产出：账号/MySQL 登录、玩家生成、敌人 AI、武器数值迁入服务端；删除 Mirror 与 `NetworkBehaviour` 相关代码和资源。
-- 验收：完整一局流程可跑通；不再依赖 Mirror；`Assets/Mirror` 可安全删除。
+- 验收：完整一局流程可跑通；不再依赖 Mirror；`Client/Assets/Mirror` 可安全删除。
 
 ### P5 部署与压测
 
