@@ -38,7 +38,7 @@
 | --- | --- | --- | --- | --- |
 | T01 | P0 | 拆分 `Client/` 与 `Server/` 目录 | — | [x] |
 | T02 | P0 | 建立 Shared 包与服务端控制台骨架 | T01 | [x] |
-| T03 | P1 | 服务端接入 Fantasy，本地 KCP 启动 | T02 | [ ] |
+| T03 | P1 | 服务端接入 Fantasy，本地 KCP 启动 | T02 | [x] |
 | T04 | P1 | Unity 接入 Fantasy 并登记程序集 | T01 | [ ] |
 | T05 | P1 | 协议 v1 与双端导出脚本 | T03, T04 | [ ] |
 | T06 | P1 | 登录闭环：编辑器与出包连接本地服 | T05 | [ ] |
@@ -217,14 +217,14 @@ Unity Package Manager 中 `com.fpsgame.shared` 状态为已安装，`FPSGame.Sha
 
 **步骤：**
 
-- [ ] 安装包：
+- [x] 安装包：
 
 ```powershell
 dotnet add Server/Game.Server package Fantasy-Next.Server --version 1.0.5
 ```
 
-- [ ] 构建一次，让 NuGet 生成 `Fantasy.jsonc` 与 `Fantasy.schema.json`；若未生成，执行 `dotnet msbuild Server/Game.Server/Game.Server.csproj -t:FantasyInitConfig`。
-- [ ] 把 `Program.cs` 改为：
+- [x] 构建一次，让 NuGet 生成 `Fantasy.jsonc` 与 `Fantasy.schema.json`；若未生成，执行 `dotnet msbuild Server/Game.Server/Game.Server.csproj -t:FantasyInitConfig`。
+- [x] 把 `Program.cs` 改为：
 
 ```csharp
 using Fantasy.Generated;
@@ -233,7 +233,7 @@ await new Game_Server_AssemblyInitializer().Initialize();
 Fantasy.Host.Run(args);
 ```
 
-- [ ] 把 `Fantasy.jsonc` 改为单进程、单 World、单 `Game` Scene：
+- [x] 把 `Fantasy.jsonc` 改为单进程、单 World、单 `Game` Scene：
 
 ```jsonc
 {
@@ -267,7 +267,7 @@ Fantasy.Host.Run(args);
 }
 ```
 
-- [ ] 构建并启动。首次启动若报初始化类不存在，先 `dotnet build` 再运行。
+- [x] 构建并启动。首次启动若报初始化类不存在，先 `dotnet build` 再运行。
 
 **验证：**
 
@@ -282,6 +282,8 @@ dotnet run --project Server/Game.Server
 **提交：** `feat(server): 接入 Fantasy-Next 并启动本地 KCP 服务`
 
 **完成标准：** 本地服可稳定启停，KCP 端口就绪，尚未接入客户端。
+
+**执行记录（2026-12-13）：** 已在 `Server/Game.Server` 安装并固定 `Fantasy-Next.Server` 1.0.5，`Program.cs` 改为 `await new Game_Server_AssemblyInitializer().Initialize()` 后调用 `Fantasy.Host.Run(args)`；`Fantasy.jsonc` 配置为单 World、单机器、单进程、单 `Game` Scene（`innerPort` 10001，KCP 20000，`session` 8000/5000），`Fantasy.schema.json` 由包生成。`dotnet build Server/FPSGame.Server.sln` 0 警告 0 错误；`dotnet run --project Server/Game.Server` 输出 `Fantasy Next 1.0.5`、`Startup Develop | all processes | type Game | group 0`、`Topology 1 machine | 1 world | 1 process | 1 scene`、`Limits message 1 MB | session idle 8 s, checked every 5 s`、`Process:1 Startup Complete SceneCount:1`；`netstat -ano -p UDP` 显示 `127.0.0.1:20000` 监听，TCP 20000 无监听；发送 Ctrl+C 后退出码 0、无异常堆栈、UDP 20000 释放，随后重新启动仍能监听。`rg "UnityEngine|UnityEditor" Server/` 无匹配。提交：`feat(server): 接入 Fantasy-Next 并启动本地 KCP 服务`。
 
 ---
 

@@ -11,4 +11,8 @@
     <Compile Include="..\..\Shared\Runtime\**\*.cs" LinkBase="Shared" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Fantasy-Next.Server" Version="1.0.5" />
+  </ItemGroup>
+
 </Project>

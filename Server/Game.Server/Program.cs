@@ -1,11 +1,5 @@
-﻿// 输出共享参数并确认服务端控制台骨架可以独立运行。
-using FPSGame.Shared;
+﻿// 初始化本程序集的 Fantasy 注册信息，然后启动服务器主机并等待客户端连接。
+using Fantasy.Generated;
 
-Console.WriteLine($"TickRate={GameConstants.TickRate}");
-Console.WriteLine($"SnapshotRate={GameConstants.SnapshotRate}");
-Console.WriteLine($"MaxPlayers={GameConstants.MaxPlayers}");
-Console.WriteLine($"WalkSpeed={GameConstants.WalkSpeed}");
-Console.WriteLine($"RunSpeed={GameConstants.RunSpeed}");
-Console.WriteLine($"Gravity={GameConstants.Gravity}");
-Console.WriteLine($"GroundStick={GameConstants.GroundStick}");
-Console.WriteLine("Server skeleton ready");
+await new Game_Server_AssemblyInitializer().Initialize();
+Fantasy.Host.Run(args);
