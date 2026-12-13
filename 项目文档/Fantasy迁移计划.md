@@ -37,7 +37,7 @@
 | # | 阶段 | 任务 | 依赖 | 状态 |
 | --- | --- | --- | --- | --- |
 | T01 | P0 | 拆分 `Client/` 与 `Server/` 目录 | — | [x] |
-| T02 | P0 | 建立 Shared 包与服务端控制台骨架 | T01 | [ ] |
+| T02 | P0 | 建立 Shared 包与服务端控制台骨架 | T01 | [x] |
 | T03 | P1 | 服务端接入 Fantasy，本地 KCP 启动 | T02 | [ ] |
 | T04 | P1 | Unity 接入 Fantasy 并登记程序集 | T01 | [ ] |
 | T05 | P1 | 协议 v1 与双端导出脚本 | T03, T04 | [ ] |
@@ -200,6 +200,8 @@ Unity Package Manager 中 `com.fpsgame.shared` 状态为已安装，`FPSGame.Sha
 **提交：** `chore(server): 建立 Shared 包与服务端控制台骨架`
 
 **完成标准：** 两端都能编译同一份 `GameConstants`，服务端控制台可独立运行。
+
+**执行记录（2026-12-13）：** 已创建 `Shared/` 本地 UPM 包（`com.fpsgame.shared`，`noEngineReferences: true`）与 `net10.0` 服务端控制台。Unity 批处理导入解析本地包并生成 `FPSGame.Shared.dll`，无编译错误；`dotnet build Server/FPSGame.Server.sln` 0 警告 0 错误；`dotnet run --project Server/Game.Server` 输出 `TickRate=30`、`SnapshotRate=20`、`MaxPlayers=16`、`Server skeleton ready`，退出码 0。提交：`chore(server): 建立 Shared 包与服务端控制台骨架`。
 
 ---
 
