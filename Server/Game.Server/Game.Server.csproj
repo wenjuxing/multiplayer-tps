@@ -15,4 +15,8 @@
     <PackageReference Include="Fantasy-Next.Server" Version="1.0.5" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Data\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

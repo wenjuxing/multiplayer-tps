@@ -42,7 +42,7 @@
 | T04 | P1 | Unity 接入 Fantasy 并登记程序集 | T01 | [x] |
 | T05 | P1 | 协议 v1 与双端导出脚本 | T03, T04 | [x] |
 | T06 | P1 | 登录闭环：编辑器与出包连接本地服 | T05 | [x] |
-| T07 | P2 | 关卡碰撞数据导出与服务端加载 | T03, T06 | [ ] |
+| T07 | P2 | 关卡碰撞数据导出与服务端加载 | T03, T06 | [x] |
 | T08 | P2 | 服务端移动 + 客户端输入/预测（单玩家） | T07 | [ ] |
 | T09 | P2 | 远端玩家插值与双客户端验证 | T08 | [ ] |
 | T10 | P3 | 服务端射击校验、伤害与死亡 | T08 | [ ] |
@@ -474,13 +474,15 @@ try {
 
 ## T07 关卡碰撞数据导出与服务端加载
 
+> **OpenSpec 变更：** `openspec/changes/add-level-collision-export/`
+
 **目标：** 从 Unity 场景导出静态碰撞与出生点，服务端纯 C# 加载并打印数量。
 
 **改动文件：**
 - 新建：`Client/Assets/Editor/LevelCollisionExporter.cs`
 - 新建：`Shared/Runtime/Level/LevelData.cs`（纯 C# DTO）
 - 新建：`Server/Game.Server/World/LevelCollision.cs`、`LevelLoader.cs`
-- 修改：`Server/Game.Server/Game.Server.csproj`（复制 Data 到输出）
+- 修改：`Server/Game.Server/Game.Server.csproj`（复制 Data 到输出）、`Server/Game.Server/Program.cs`（启动时加载默认关卡）
 - 生成：`Client/Assets/StreamingAssets/Levels/TestScene.json`、`Server/Game.Server/Data/Levels/TestScene.json`
 
 **数据格式（固定）：**
@@ -498,18 +500,18 @@ try {
 
 **步骤：**
 
-- [ ] 复制或新建 `LevelData` 数据类，用 `[Serializable]` + public 字段，字段名与 JSON 一致，保证 Unity `JsonUtility` 与服务端 `System.Text.Json` 都能读。
-- [ ] Editor 工具菜单 `Tools/Fantasy/Export Level Collision`：取当前打开场景，收集启用且非 Trigger 的 `BoxCollider`/`CapsuleCollider`，跳过挂有 `CharacterController` 的玩家对象；出生点取名为 `Spawn` 的 Transform，找不到用 `(0,1,0)`；同时写客户端 StreamingAssets 与服务端 Data 两个路径。
-- [ ] 服务端 `LevelLoader` 用 `JsonSerializerOptions { IncludeFields = true }` 读取 `Data/Levels/TestScene.json`，构建 `LevelCollision`（AABB/OBB 列表）。
-- [ ] csproj 增加：
+- [x] 复制或新建 `LevelData` 数据类，用 `[Serializable]` + public 字段，字段名与 JSON 一致，保证 Unity `JsonUtility` 与服务端 `System.Text.Json` 都能读。
+- [x] Editor 工具菜单 `Tools/Fantasy/Export Level Collision`：取当前打开场景，收集启用且非 Trigger 的 `BoxCollider`/`CapsuleCollider`；当前 `TestScene` 地面是 `MeshCollider`，按网格包围盒近似为 OBB 盒体（最小厚度 0.1 米）；跳过挂有 `CharacterController` 的玩家对象和 `Player`/`Enemy` 标签动态对象；出生点取名为 `Spawn` 的 Transform，找不到用 `(0,1,0)`；同时写客户端 StreamingAssets 与服务端 Data 两个路径，并提供 `ExportTestSceneBatch` 批处理入口。
+- [x] 服务端 `LevelLoader` 用 `JsonSerializerOptions { IncludeFields = true }` 读取 `Data/Levels/TestScene.json`，构建 `LevelCollision`（AABB/OBB 列表）；文件缺失或无效时打印路径并以非零退出码结束。
+- [x] csproj 增加（SDK 默认已包含 `None`，用 `Update` 避免重复项）：
 
 ```xml
 <ItemGroup>
-  <None Include="Data\**\*" CopyToOutputDirectory="PreserveNewest" />
+  <None Update="Data\**\*" CopyToOutputDirectory="PreserveNewest" />
 </ItemGroup>
 ```
 
-- [ ] **用户手动操作：** 在 Unity 打开 `TestScene`，执行 `Tools/Fantasy/Export Level Collision`，确认两个 JSON 生成。
+- [x] **用户手动操作：** 在 Unity 打开 `TestScene`，执行 `Tools/Fantasy/Export Level Collision`，确认两个 JSON 生成。本次已通过 `ExportTestSceneBatch` 批处理完成，菜单入口保留。
 
 **验证：**
 - 导出的 JSON 中 `boxes` 数量大于 0，与场景静态碰撞体数量一致。
@@ -519,6 +521,8 @@ try {
 **提交：** `feat(world): 导出关卡碰撞并由纯 C# 服务端加载`
 
 **完成标准：** 服务端不依赖 Unity 即可获得关卡碰撞与出生点数据。
+
+**执行记录（2026-12-14）：** 新增共享 `LevelData` DTO（`scene`、`spawn`、`boxes`、`capsules` 小写公共字段，兼容 `JsonUtility` 与 `System.Text.Json`）。Editor 菜单 `Tools/Fantasy/Export Level Collision` 与批处理入口 `LevelCollisionExporter.ExportTestSceneBatch` 完成导出；`TestScene` 实际只有 `Plane` 的非 Trigger `MeshCollider` 和 `Enemy` 标签的 `CapsuleCollider`，因此按设计把地面网格包围盒近似为 OBB 盒体（10×0.1×10），并跳过敌人胶囊；无 `Spawn` 对象，出生点回退为 `(0,1,0)`。导出结果：`boxes=1`、`capsules=0`，客户端 `Client/Assets/StreamingAssets/Levels/TestScene.json` 与服务端 `Server/Game.Server/Data/Levels/TestScene.json` 哈希一致。服务端新增 `LevelCollision`（OBB/AABB/胶囊）与 `LevelLoader`，`Program` 启动时加载；`dotnet build` 0 警告 0 错误，直接运行 exe 输出 `Level TestScene loaded: boxes=1 capsules=0 spawn=(0,1,0)` 后继续启动 Fantasy 主机并监听 UDP 20000。删除文件与写入非法 JSON 两种场景均以退出码 1 结束并打印文件路径；把 box 列表清空后启动，日志变为 `boxes=0`，验证后恢复。Unity 批处理导出无 `error CS`。未新增移动、输入或快照逻辑。提交：`feat(world): 导出关卡碰撞并由纯 C# 服务端加载`。
 
 ---
 
