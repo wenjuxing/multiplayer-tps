@@ -1,0 +1,14 @@
+{
+  "name": "FPSGame.Client.Fantasy",
+  "rootNamespace": "FPSGame.Client",
+  "references": ["Fantasy-Next.Unity", "FPSGame.Shared"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

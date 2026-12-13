@@ -8,6 +8,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/TestScene.unity
     guid: 4a2a295040be29f4daf306efacb377d9
+  - enabled: 1
+    path: Assets/Scenes/FantasyTest.unity
+    guid: d542ee86baa34cd40ae8a3827829affb
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

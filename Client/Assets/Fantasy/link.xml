@@ -1,0 +1,6 @@
+<!-- 由菜单 Fantasy → 程序集注册 自动生成，请不要手动修改：IL2CPP 裁剪时保留注册程序集的初始化类。 -->
+<linker>
+  <assembly fullname="FPSGame.Client.Fantasy">
+    <type fullname="Fantasy.Generated.FPSGame_Client_Fantasy_AssemblyInitializer" preserve="all" />
+  </assembly>
+</linker>

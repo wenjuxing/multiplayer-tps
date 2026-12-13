@@ -39,7 +39,7 @@
 | T01 | P0 | 拆分 `Client/` 与 `Server/` 目录 | — | [x] |
 | T02 | P0 | 建立 Shared 包与服务端控制台骨架 | T01 | [x] |
 | T03 | P1 | 服务端接入 Fantasy，本地 KCP 启动 | T02 | [x] |
-| T04 | P1 | Unity 接入 Fantasy 并登记程序集 | T01 | [ ] |
+| T04 | P1 | Unity 接入 Fantasy 并登记程序集 | T01 | [x] |
 | T05 | P1 | 协议 v1 与双端导出脚本 | T03, T04 | [ ] |
 | T06 | P1 | 登录闭环：编辑器与出包连接本地服 | T05 | [ ] |
 | T07 | P2 | 关卡碰撞数据导出与服务端加载 | T03, T06 | [ ] |
@@ -289,14 +289,15 @@ dotnet run --project Server/Game.Server
 
 ## T04 Unity 接入 Fantasy 并登记程序集
 
-**目标：** Unity 客户端装好 `com.fantasy.next.unity@1.0.5`，新建独立 asmdef 与 `FantasyTest` 场景，`Client.Start()` 可正常执行。
+**目标：** Unity 客户端装好 `com.fantasy.next.unity@1.0.5`，新建独立 asmdef 与 `FantasyTest` 场景，`Fantasy.Client.Start()` 可正常执行。
 
 **改动文件：**
-- 修改：`Client/Packages/manifest.json`
+- 修改：`Client/Packages/manifest.json`、`Client/Packages/packages-lock.json`、`Client/ProjectSettings/EditorBuildSettings.asset`
 - 新建：`Client/Assets/Scripts/Fantasy/FPSGame.Client.Fantasy.asmdef`
 - 新建：`Client/Assets/Scripts/Fantasy/FantasyBootstrap.cs`
 - 新建：`Client/Assets/Scenes/FantasyTest.unity`
-- 提交：`Client/Assets/Fantasy/Resources/FantasySettings.asset`、`Client/Assets/Fantasy/link.xml`、`Client/Assets/csc.rsp`（由菜单生成）
+- 提交：`Client/Assets/Scripts/Fantasy/csc.rsp`、`Client/Assets/Fantasy/Resources/FantasySettings.asset`、`Client/Assets/Fantasy/link.xml`（由菜单生成；`csc.rsp` 与 asmdef 同目录，`Assembly-CSharp` 才使用 `Assets/csc.rsp`）
+- 可能更新：`Client/ProjectSettings/PackageManagerSettings.asset`（Unity 记录 OpenUPM 注册表时生成）
 
 **接口（后续任务依赖）：**
 - 程序集 `FPSGame.Client.Fantasy`，命名空间 `FPSGame.Client`，引用 `Fantasy-Next.Unity`、`FPSGame.Shared`。
@@ -304,8 +305,8 @@ dotnet run --project Server/Game.Server
 
 **步骤：**
 
-- [ ] 在 `Client/Packages/manifest.json` 追加 OpenUPM 注册表（scope 只写 `com.fantasy.next.unity`）并添加依赖 `"com.fantasy.next.unity": "1.0.5"`，等待 Unity 导入完成。
-- [ ] 新建 `FPSGame.Client.Fantasy.asmdef`：
+- [x] 在 `Client/Packages/manifest.json` 追加 OpenUPM 注册表（scope 只写 `com.fantasy.next.unity`）并添加依赖 `"com.fantasy.next.unity": "1.0.5"`，等待 Unity 导入完成。
+- [x] 新建 `FPSGame.Client.Fantasy.asmdef`：
 
 ```json
 {
@@ -324,10 +325,9 @@ dotnet run --project Server/Game.Server
 }
 ```
 
-- [ ] 新建 `FantasyBootstrap.cs`（Unity 客户端是 C# 9，命名空间用大括号形式）：
+- [x] 新建 `FantasyBootstrap.cs`（Unity 客户端是 C# 9，命名空间用大括号形式）：
 
 ```csharp
-using Fantasy;
 using UnityEngine;
 
 namespace FPSGame.Client
@@ -338,16 +338,17 @@ namespace FPSGame.Client
         // 创建 [Fantasy] 宿主对象，驱动网络回调和计时器
         private void Start()
         {
-            Client.Start();
+            // 使用完整类型名，避免与当前命名空间 FPSGame.Client 冲突
+            Fantasy.Client.Start();
             Debug.Log("[Fantasy] Client started");
         }
     }
 }
 ```
 
-- [ ] 新建场景 `Client/Assets/Scenes/FantasyTest.unity`：保留一个 Main Camera，新建空物体 `FantasyBootstrap` 并挂上脚本；保存后加入 Build Settings。
-- [ ] **用户手动操作：** 打开菜单 `Fantasy → 程序集注册`，把 `FPSGame.Client.Fantasy` 打开，确认卡片变绿。
-- [ ] 检查并提交菜单生成的文件（`csc.rsp`、`FantasySettings.asset`、`link.xml`），不要手写内容。
+- [x] 新建场景 `Client/Assets/Scenes/FantasyTest.unity`：保留一个 Main Camera，新建空物体 `FantasyBootstrap` 并挂上脚本；保存后加入 Build Settings。
+- [x] **用户手动操作：** 打开菜单 `Fantasy → 程序集注册`，把 `FPSGame.Client.Fantasy` 打开，确认卡片变绿。
+- [x] 检查并提交菜单生成的文件（与 asmdef 同目录的 `csc.rsp`、`FantasySettings.asset`、`link.xml`），不要手写内容。
 
 **验证：**
 - Unity Console 无编译错误；Play `FantasyTest` 后日志出现 `[Fantasy] Client started`。
@@ -357,6 +358,8 @@ namespace FPSGame.Client
 **提交：** `feat(client): 接入 Fantasy-Next Unity 客户端`
 
 **完成标准：** 客户端可启动 Fantasy，但尚未连接服务器。
+
+**执行记录（2026-12-13）：** 已通过 OpenUPM 安装并锁定 `com.fantasy.next.unity` 1.0.5，`Client/Packages/packages-lock.json` 记录依赖；新建 `FPSGame.Client.Fantasy.asmdef`（引用 `Fantasy-Next.Unity`、`FPSGame.Shared`）与 `FantasyBootstrap.cs`。由于命名空间是 `FPSGame.Client`，启动调用改为完整类型名 `Fantasy.Client.Start()`，避免 `Client.Start()` 被解析成命名空间成员并报 `CS0234`。`FantasyTest` 场景已创建（Main Camera + `FantasyBootstrap`）并加入 Build Settings，`TestScene` 保留且未修改。菜单 `Fantasy → 程序集注册` 已启用 `FPSGame.Client.Fantasy`，生成 `Client/Assets/Scripts/Fantasy/csc.rsp`（`-define:FANTASY`，与 asmdef 同目录）、`Client/Assets/Fantasy/Resources/FantasySettings.asset` 和 `Client/Assets/Fantasy/link.xml`；`csc.rsp` 不在 `Client/Assets/csc.rsp`。用户确认两次 Play 均输出 `[Fantasy] Client started`，Hierarchy 出现 `DontDestroyOnLoad` 的 `[Fantasy]` 对象，停止后再次 Play 无重复初始化错误；场景中没有 Mirror `NetworkManager`，`TestScene` 与 `ResTestDemo` 无改动。提交：`feat(client): 接入 Fantasy-Next Unity 客户端`。
 
 ---
 
