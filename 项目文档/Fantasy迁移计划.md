@@ -71,9 +71,9 @@
 
 **步骤：**
 
-- [ ] 关闭 Unity 编辑器，确认没有 `Unity.exe` 进程占用 `Library/`。
-- [ ] 删除可重建目录：`Library/`、`Temp/`、`Logs/`、`obj/`、`Build/`、`AssetBundles/`、`ServerDemo/`、`ClientDemo/`；这些都在 `.gitignore` 中，删除不影响仓库。
-- [ ] 用 `git mv` 移动三个目录（保留 `.meta` 和历史）：
+- [x] 关闭 Unity 编辑器，确认没有 `Unity.exe` 进程占用 `Library/`。
+- [x] 删除可重建目录：`Library/`、`Temp/`、`Logs/`、`obj/`、`Build/`、`AssetBundles/`、`ServerDemo/`、`ClientDemo/`；这些都在 `.gitignore` 中，删除不影响仓库。
+- [x] 用 `git mv` 移动三个目录（保留 `.meta` 和历史）：
 
 ```powershell
 New-Item -ItemType Directory Client
@@ -82,9 +82,9 @@ git mv Packages Client/Packages
 git mv ProjectSettings Client/ProjectSettings
 ```
 
-- [ ] 移动 Unity 生成但不跟踪的根文件（若存在）：`FPSGame-Y1.slnx`、`*.csproj`、`UserSettings/` 直接删除，Unity 会重新生成。
-- [ ] 更新 `.gitignore` 中所有以 `/` 开头的 Unity 路径，例如 `/Library/` → `/Client/Library/`、`/Temp/` → `/Client/Temp/`、`/UserSettings/` → `/Client/UserSettings/`、`/Assets/OutsideAssets/` → `/Client/Assets/OutsideAssets/`、`/Assets/TripoModels/` → `/Client/Assets/TripoModels/`、`/AssetBundles/` → `/Client/AssetBundles/`；补充 `/Server/**/bin/`、`/Server/**/obj/`、`/Server/**/publish/`。
-- [ ] 现有 `.gitignore` 忽略了 `*.csproj`、`*.sln`、`*.slnx`（本意是 Unity 生成文件）。必须给服务端加白名单，否则 T02 的工程文件进不了仓库：
+- [x] 移动 Unity 生成但不跟踪的根文件（若存在）：`FPSGame-Y1.slnx`、`*.csproj`、`UserSettings/` 直接删除，Unity 会重新生成。
+- [x] 更新 `.gitignore` 中所有以 `/` 开头的 Unity 路径，例如 `/Library/` → `/Client/Library/`、`/Temp/` → `/Client/Temp/`、`/UserSettings/` → `/Client/UserSettings/`、`/Assets/OutsideAssets/` → `/Client/Assets/OutsideAssets/`、`/Assets/TripoModels/` → `/Client/Assets/TripoModels/`、`/AssetBundles/` → `/Client/AssetBundles/`；补充 `/Server/**/bin/`、`/Server/**/obj/`、`/Server/**/publish/`。
+- [x] 现有 `.gitignore` 忽略了 `*.csproj`、`*.sln`、`*.slnx`（本意是 Unity 生成文件）。必须给服务端加白名单，否则 T02 的工程文件进不了仓库：
 
 ```gitignore
 !/Server/**/*.csproj
@@ -92,10 +92,10 @@ git mv ProjectSettings Client/ProjectSettings
 !/Server/**/*.slnx
 ```
 
-- [ ] 检查 `Client/Assets/OutsideAssets/`、`Client/Assets/TripoModels/` 等被忽略的资源目录是否随 `git mv` 一起移动；若仍留在根目录，手动移动到 `Client/Assets/` 下。
-- [ ] 全文搜索并修正旧路径引用：`Assets/`（文档链接中相对根目录的）、`AssetBundles/`、`ServerDemo`、`ClientDemo`、`Build/WindowsClient`、`Build/LinuxServer`。至少检查 `README.md`、`项目文档/**`、`Tools/deploy/*.ps1`、`Tools/deploy/README.md`。
-- [ ] 打开 Unity Hub，添加 `Client/` 作为工程并打开；等待完整重导入。
-- [ ] 在 Unity 里打开 `TestScene`，确认 Console 无编译错误；执行 `Tools > Build AssetBundles` 确认资源构建仍可用。
+- [x] 检查 `Client/Assets/OutsideAssets/`、`Client/Assets/TripoModels/` 等被忽略的资源目录是否随 `git mv` 一起移动；若仍留在根目录，手动移动到 `Client/Assets/` 下。
+- [x] 全文搜索并修正旧路径引用：`Assets/`（文档链接中相对根目录的）、`AssetBundles/`、`ServerDemo`、`ClientDemo`、`Build/WindowsClient`、`Build/LinuxServer`。至少检查 `README.md`、`项目文档/**`、`Tools/deploy/*.ps1`、`Tools/deploy/README.md`。
+- [x] 打开 Unity Hub，添加 `Client/` 作为工程并打开；等待完整重导入。
+- [x] 在 Unity 里打开 `TestScene`，确认 Console 无编译错误；执行 `Tools > Build AssetBundles` 确认资源构建仍可用。
 
 **验证：**
 - `git status --short` 只出现目录移动、`.gitignore` 与文档修改，没有 `.meta` 丢失。
@@ -112,6 +112,8 @@ git mv ProjectSettings Client/ProjectSettings
 
 ## T02 建立 Shared 包与服务端控制台骨架
 
+> **OpenSpec 变更：** `openspec/changes/add-shared-and-server-skeleton/`（proposal / design / tasks；工程骨架，`skip_specs`）
+
 **目标：** 建立纯 C# 的 `Shared/`（Unity 本地 UPM 包 + 服务端编译共享源码）和可运行的空服务端控制台。
 
 **改动文件：**
@@ -127,7 +129,7 @@ git mv ProjectSettings Client/ProjectSettings
 
 **步骤：**
 
-- [ ] 新建 `Shared/package.json`：
+- [x] 新建 `Shared/package.json`：
 
 ```json
 {
@@ -139,7 +141,7 @@ git mv ProjectSettings Client/ProjectSettings
 }
 ```
 
-- [ ] 新建 `Shared/Runtime/FPSGame.Shared.asmdef`（禁止引擎引用）：
+- [x] 新建 `Shared/Runtime/FPSGame.Shared.asmdef`（禁止引擎引用）：
 
 ```json
 {
@@ -158,9 +160,9 @@ git mv ProjectSettings Client/ProjectSettings
 }
 ```
 
-- [ ] 新建 `Shared/Runtime/GameConstants.cs`，写入上述常量，每个字段补一句中文注释。
-- [ ] 在 `Client/Packages/manifest.json` 的 `dependencies` 中追加 `"com.fpsgame.shared": "file:../../Shared"`，不要覆盖已有条目。
-- [ ] 创建服务端解决方案和项目：
+- [x] 新建 `Shared/Runtime/GameConstants.cs`，写入上述常量，每个字段补一句中文注释。
+- [x] 在 `Client/Packages/manifest.json` 的 `dependencies` 中追加 `"com.fpsgame.shared": "file:../../Shared"`，不要覆盖已有条目。
+- [x] 创建服务端解决方案和项目：
 
 ```powershell
 dotnet new sln -n FPSGame.Server -o Server --format sln
@@ -168,7 +170,7 @@ dotnet new console -n Game.Server -o Server/Game.Server -f net10.0
 dotnet sln Server/FPSGame.Server.sln add Server/Game.Server/Game.Server.csproj
 ```
 
-- [ ] 把 `Server/Game.Server/Game.Server.csproj` 改为：
+- [x] 把 `Server/Game.Server/Game.Server.csproj` 改为：
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -184,9 +186,9 @@ dotnet sln Server/FPSGame.Server.sln add Server/Game.Server/Game.Server.csproj
 </Project>
 ```
 
-- [ ] `Program.cs` 打印 `GameConstants` 并输出 `Server skeleton ready`，确认共享代码被引用。
-- [ ] 在 Unity 中刷新，确认 Package Manager 出现 `FPSGame Shared`，Console 无编译错误。
-- [ ] 确认服务端工程文件未被忽略：`git check-ignore Server/Game.Server/Game.Server.csproj Server/FPSGame.Server.sln` 应无输出。
+- [x] `Program.cs` 打印 `GameConstants` 并输出 `Server skeleton ready`，确认共享代码被引用。
+- [x] 在 Unity 中刷新，确认 Package Manager 出现 `FPSGame Shared`，Console 无编译错误。
+- [x] 确认服务端工程文件未被忽略：`git check-ignore Server/Game.Server/Game.Server.csproj Server/FPSGame.Server.sln` 应无输出。
 
 **验证：**
 
