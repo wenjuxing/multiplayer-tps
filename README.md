@@ -17,3 +17,5 @@ MultiPlayer-TPS 是一个使用 Unity 6（`6000.3.6f1`）和 C# 开发的多人�
 - [AI 行为树](项目文档/AI行为树.md)
 - [敌人系统设计](项目文档/敌人系统设计.md)
 - [出包与发布流程](项目文档/Skills/出包与发布流程.md)
+- [Fantasy-Next 联机迁移方案](项目文档/Fantasy联机迁移方案.md)
+- [Fantasy-Next 迁移实施计划](项目文档/Fantasy迁移计划.md)
