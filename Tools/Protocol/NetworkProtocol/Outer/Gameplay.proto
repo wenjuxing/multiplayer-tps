@@ -1,0 +1,32 @@
+option (NetworkProtocol) = "Game";
+
+/// 客户端上报的移动与视角输入
+message C2G_PlayerInput // IMessage
+{
+    uint32 InputTick = 1;  /// 输入序号，客户端自增
+    float MoveX = 2;       /// 相机右方向的移动分量
+    float MoveZ = 3;       /// 相机前方向的移动分量
+    float Yaw = 4;         /// 水平视角
+    float Pitch = 5;       /// 垂直视角
+    uint32 Buttons = 6;    /// 按键位
+}
+
+/// 服务端广播的世界快照
+message G2C_Snapshot // IMessage
+{
+    uint32 ServerTick = 1;               /// 服务端逻辑 tick
+    uint32 LastAckInput = 2;             /// 接收者最后被应用的输入序号
+    repeated PlayerSnapshot Players = 3; /// 当前存活玩家
+}
+
+/// 快照中的单个玩家状态，只能作为字段使用
+message PlayerSnapshot
+{
+    int64 PlayerId = 1;  /// 玩家编号
+    float X = 2;         /// 世界坐标 X
+    float Y = 3;         /// 世界坐标 Y
+    float Z = 4;         /// 世界坐标 Z
+    float Yaw = 5;        /// 水平朝向
+    float Health = 6;     /// 当前血量
+    uint32 AnimState = 7; /// 动画状态
+}

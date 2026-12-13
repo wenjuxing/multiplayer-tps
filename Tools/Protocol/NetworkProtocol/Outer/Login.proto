@@ -1,0 +1,14 @@
+option (NetworkProtocol) = "Game";
+
+/// 客户端登录请求，开发期只校验账号密码非空
+message C2G_LoginRequest // IRequest,G2C_LoginResponse
+{
+    string Account = 1;   /// 账号
+    string Password = 2;  /// 密码
+}
+
+/// 登录结果，PlayerId 由服务端分配
+message G2C_LoginResponse // IResponse
+{
+    int64 PlayerId = 1;   /// 玩家编号
+}

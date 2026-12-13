@@ -40,7 +40,7 @@
 | T02 | P0 | 建立 Shared 包与服务端控制台骨架 | T01 | [x] |
 | T03 | P1 | 服务端接入 Fantasy，本地 KCP 启动 | T02 | [x] |
 | T04 | P1 | Unity 接入 Fantasy 并登记程序集 | T01 | [x] |
-| T05 | P1 | 协议 v1 与双端导出脚本 | T03, T04 | [ ] |
+| T05 | P1 | 协议 v1 与双端导出脚本 | T03, T04 | [x] |
 | T06 | P1 | 登录闭环：编辑器与出包连接本地服 | T05 | [ ] |
 | T07 | P2 | 关卡碰撞数据导出与服务端加载 | T03, T06 | [ ] |
 | T08 | P2 | 服务端移动 + 客户端输入/预测（单玩家） | T07 | [ ] |
@@ -365,6 +365,8 @@ namespace FPSGame.Client
 
 ## T05 协议 v1 与双端导出脚本
 
+> **OpenSpec 变更：** `openspec/changes/add-protocol-v1-export/`
+
 **目标：** 建立协议唯一来源，导出登录、输入、快照三类协议到两端，两端均能编译。
 
 **改动文件：**
@@ -373,7 +375,7 @@ namespace FPSGame.Client
 - 新建：`Tools/Protocol/NetworkProtocol/Inner/.gitkeep`、`Tools/Protocol/NetworkProtocol/RoamingType.conf`
 - 新建：`Tools/Protocol/export.ps1`
 - 新增：`Tools/ProtocolExport/**`（`export-v1.0.3` 的 win-x64 发布文件，约 1 MB）
-- 生成：`Client/Assets/Scripts/Fantasy/Generated/**`、`Server/Game.Server/Generated/**`、`Outer.Cache`、`Inner.Cache`
+- 生成：`Client/Assets/Scripts/Fantasy/Generated/**`、`Server/Game.Server/Generated/**`、`Outer.Cache`（`Inner.Cache` 仅在 `Inner/` 有协议时生成；v1 内网为空，不产生该文件）
 
 **接口（后续任务依赖）：**
 - `C2G_LoginRequest { string Account; string Password; }` → `G2C_LoginResponse { long PlayerId; }`
@@ -384,9 +386,9 @@ namespace FPSGame.Client
 
 **步骤：**
 
-- [ ] 新建 `RoamingType.conf`，内容为 `[]`。
-- [ ] 新建 `Login.proto` 与 `Gameplay.proto`，文件顶部写 `option (NetworkProtocol) = "Game";`，字段按上面的接口定义（float 用 `float`，long 用 `int64`）。
-- [ ] 下载并解压协议导出工具，确认 `Tools/ProtocolExport/ProtocolExport.exe` 存在（压缩包若有嵌套目录，把内容上移一层）：
+- [x] 新建 `RoamingType.conf`，内容为 `[]`。
+- [x] 新建 `Login.proto` 与 `Gameplay.proto`，文件顶部写 `option (NetworkProtocol) = "Game";`，字段按上面的接口定义（float 用 `float`，long 用 `int64`）。
+- [x] 下载并解压协议导出工具，确认 `Tools/ProtocolExport/ProtocolExport.exe` 存在（压缩包若有嵌套目录，把内容上移一层）：
 
 ```powershell
 Invoke-WebRequest `
@@ -395,7 +397,7 @@ Invoke-WebRequest `
 Expand-Archive "$env:TEMP\ProtocolExport.zip" -DestinationPath "Tools/ProtocolExport" -Force
 ```
 
-- [ ] 新建 `Tools/Protocol/export.ps1`：
+- [x] 新建 `Tools/Protocol/export.ps1`：
 
 ```powershell
 $ErrorActionPreference = "Stop"
@@ -414,17 +416,19 @@ try {
 
 > 发布文件随仓库提交，Windows 开发机和 CI 直接用；其他平台自行下载对应架构的包替换，不改脚本参数。
 
-- [ ] 运行 `./Tools/Protocol/export.ps1`，确认生成 `OuterOpcode.cs`、`OuterMessage.cs`、`OuterMessageHelper.cs`、`Outer.Cache` 以及服务端同名文件。
-- [ ] 两端构建：`dotnet build Server/Game.Server`，Unity 等待编译。
+- [x] 运行 `./Tools/Protocol/export.ps1`，确认生成 `OuterOpcode.cs`、`OuterMessage.cs`、`OuterMessageHelper.cs`、`Outer.Cache` 以及服务端同名文件。
+- [x] 两端构建：`dotnet build Server/Game.Server`，Unity 等待编译。
 
 **验证：**
-- 生成目录文件齐全，`Outer.Cache` 内容包含三条消息且 OpCode 非 0。
+- 生成目录文件齐全，`Outer.Cache` 内容包含四条带接口消息且 OpCode 非 0；`PlayerSnapshot` 是纯数据类，不分配 OpCode。
 - 服务端 build 成功；Unity Console 无编译错误。
 - 修改一条协议字段后重新导出，`Outer.Cache` 不变（消息名未变）。
 
 **提交：** `feat(protocol): 建立协议目录并导出登录与同步消息`
 
 **完成标准：** 协议只有一个来源，两端生成代码一致，为 T06 提供消息类型。
+
+**执行记录（2026-12-13）：** 已建立 `Tools/Protocol/NetworkProtocol`（`Outer/Login.proto`、`Outer/Gameplay.proto`、`Inner/.gitkeep`、`RoamingType.conf`），并把 `export-v1.0.3` win-x64 导出器提交到 `Tools/ProtocolExport`。本机执行策略禁止直接运行 `.ps1`，实际用 `powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Protocol/export.ps1` 导出，退出码 0。客户端生成 `OuterOpcode.cs`、`OuterEnum.cs`、`OuterMessage.cs`、`OuterMessageHelper.cs` 及 `.meta`；服务端生成 `Outer*.cs`、`Inner*.cs`、`RoamingType.cs`。`Outer.Cache` 为 `C2G_LoginRequest=16787217`、`C2G_PlayerInput=8398609`、`G2C_LoginResponse=25175825`、`G2C_Snapshot=8398610`；`PlayerSnapshot` 不分配 OpCode；`Inner/` 为空，未生成 `Inner.Cache`。临时给 `G2C_LoginResponse` 加字段再导出，`Outer.Cache` 哈希不变；删除字段后 12 个生成文件与基线哈希一致。`dotnet build Server/Game.Server` 0 警告 0 错误；启动日志含 `Fantasy Next 1.0.5` 与 `Process:1 Startup Complete SceneCount:1`，停止后 UDP 20000 释放。Unity `6000.3.6f1` 导入后用户确认 Console 无 `error CS`，`Generated` 目录及四个 `.cs` 的 `.meta` 已生成。未新增消息处理器、连接或运行时逻辑。提交：`feat(protocol): 建立协议目录并导出登录与同步消息`。
 
 ---
 
