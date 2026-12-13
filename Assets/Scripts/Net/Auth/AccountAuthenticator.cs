@@ -27,12 +27,6 @@ public sealed class AccountAuthenticator : NetworkAuthenticator {
     private bool pendingRegister;
     private bool awaitingResponse;
 
-    // 客户端状态事件，供登录界面刷新提示。
-    internal event Action LoginSucceeded;
-    internal event Action<byte, string> LoginFailed;
-    internal event Action RegisterSucceeded;
-    internal event Action<byte, string> RegisterFailed;
-
     // 服务端启动时创建账号服务并注册未认证消息处理。
     public override void OnStartServer() {
         base.OnStartServer();
@@ -329,7 +323,7 @@ public sealed class AccountAuthenticator : NetworkAuthenticator {
         if (manager == null) {
             Debug.LogError("[AccountAuthenticator] 找不到 NetworkManager，无法发起登录。");
             awaitingResponse = false;
-            LoginFailed?.Invoke((byte)AuthResponseCode.ServiceUnavailable, "客户端网络未就绪");
+            EventCenter.Publish(new LoginFailedEvent((byte)AuthResponseCode.ServiceUnavailable, "客户端网络未就绪"));
             return;
         }
 
@@ -363,25 +357,25 @@ public sealed class AccountAuthenticator : NetworkAuthenticator {
 
         if (message.Code == (byte)AuthResponseCode.Success) {
             ClientAccept();
-            LoginSucceeded?.Invoke();
+            EventCenter.Publish(new LoginSucceededEvent());
             return;
         }
 
-        LoginFailed?.Invoke(message.Code, message.Message);
+        EventCenter.Publish(new LoginFailedEvent(message.Code, message.Message));
     }
 
     // 处理注册响应；成功后自动用同一凭据登录。
     private void OnRegisterResponse(RegisterResponseMessage message) {
         if (message.Code == (byte)AuthResponseCode.Success) {
             pendingRegister = false;
-            RegisterSucceeded?.Invoke();
+            EventCenter.Publish(new RegisterSucceededEvent());
             SendPendingRequest();
             return;
         }
 
         awaitingResponse = false;
         pendingPassword = null;
-        RegisterFailed?.Invoke(message.Code, message.Message);
+        EventCenter.Publish(new RegisterFailedEvent(message.Code, message.Message));
     }
 
     // 连接在等待响应期间断开时恢复界面状态。
@@ -391,7 +385,7 @@ public sealed class AccountAuthenticator : NetworkAuthenticator {
 
         awaitingResponse = false;
         pendingPassword = null;
-        LoginFailed?.Invoke((byte)AuthResponseCode.ServiceUnavailable, "连接已断开");
+        EventCenter.Publish(new LoginFailedEvent((byte)AuthResponseCode.ServiceUnavailable, "连接已断开"));
     }
 
     // 把登录领域结果映射为线缆结果码。

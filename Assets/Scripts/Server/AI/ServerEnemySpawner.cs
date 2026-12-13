@@ -22,6 +22,8 @@ internal sealed class ServerEnemySpawner
     private EnemySpawnPoint spawnPoint;
     // 出生点的根预制体，开局加载一次供后续生成复用
     private GameObject rootPrefab;
+    // 当前存活的敌人数量，成功生成时加一、收到死亡事件时减一
+    private int aliveEnemies;
     // 距离下一次生成的累计时间
     private float spawnTimer;
 
@@ -33,11 +35,15 @@ internal sealed class ServerEnemySpawner
     internal void StartSpawning() {
         active = true;
         spawnTimer = 0f;
+        aliveEnemies = 0;
+        // 订阅敌人死亡事件维护存活计数，避免周期扫描场景
+        EventCenter.Subscribe<EnemyDiedEvent>(OnEnemyDied);
 
         // 周期生成只使用场景中的第一个出生点
         EnemySpawnPoint[] points = UnityEngine.Object.FindObjectsByType<EnemySpawnPoint>(FindObjectsSortMode.None);
         if (points.Length == 0) {
             Debug.LogError("[ServerEnemySpawner] 场景中缺少 EnemySpawnPoint，无法生成敌人。");
+            CancelAll();
             return;
         }
         if (points.Length > 1)
@@ -50,7 +56,7 @@ internal sealed class ServerEnemySpawner
         rootPrefab = Resources.Load<GameObject>(EnemyRootPath + enemyId);
         if (rootPrefab == null) {
             Debug.LogError($"[ServerEnemySpawner] 找不到敌人根预制体：Resources/{EnemyRootPath}{enemyId}", spawnPoint);
-            spawnPoint = null;
+            CancelAll();
             return;
         }
 
@@ -71,7 +77,7 @@ internal sealed class ServerEnemySpawner
         spawnTimer = 0f;
 
         // 存活数达到上限时跳过本次生成，等敌人阵亡后再补充
-        if (CountAliveEnemies() >= MaxAliveEnemies)
+        if (aliveEnemies >= MaxAliveEnemies)
             return;
 
         StartSpawn();
@@ -84,6 +90,8 @@ internal sealed class ServerEnemySpawner
         spawnPoint = null;
         rootPrefab = null;
         spawnTimer = 0f;
+        aliveEnemies = 0;
+        EventCenter.Unsubscribe<EnemyDiedEvent>(OnEnemyDied);
     }
 
     // 在出生点位姿启动一次生成
@@ -109,6 +117,8 @@ internal sealed class ServerEnemySpawner
                 throw new InvalidOperationException("敌人根预制体缺少 ClientEnemySpawner。");
             spawner.SetEnemyIdOnServer(enemyId);
             NetworkServer.Spawn(enemy);
+            // 生成成功后计入存活数，死亡事件到达时再减一
+            aliveEnemies++;
 
             enemy = null;
         } catch (Exception exception) {
@@ -128,14 +138,10 @@ internal sealed class ServerEnemySpawner
         return active && pendingRequests.Contains(request);
     }
 
-    // 统计场景中尚未阵亡的敌人数量
-    private static int CountAliveEnemies() {
-        EnemyHealth[] healths = UnityEngine.Object.FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None);
-        int alive = 0;
-        for (int i = 0; i < healths.Length; i++) {
-            if (!healths[i].IsDead)
-                alive++;
-        }
-        return alive;
+    // 敌人死亡后减少存活计数
+    private void OnEnemyDied(EnemyDiedEvent evt) {
+        // Host 上客户端视图不会重复发布，此处只处理一次服务端通知
+        if (aliveEnemies > 0)
+            aliveEnemies--;
     }
 }

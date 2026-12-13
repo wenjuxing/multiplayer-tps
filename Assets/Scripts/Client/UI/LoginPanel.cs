@@ -23,8 +23,6 @@ public sealed class LoginPanel : MonoBehaviour {
 
     // 是否正在等待服务端响应。
     private bool waitingForResponse;
-    // 是否已经订阅认证器事件。
-    private bool subscribed;
     // 上一帧界面是否可见，用于进入界面时重置表单。
     private bool wasVisible;
 
@@ -37,19 +35,18 @@ public sealed class LoginPanel : MonoBehaviour {
             registerButton.onClick.AddListener(OnRegisterClicked);
     }
 
-    // 启用时订阅断开事件和认证器事件。
+    // 启用时订阅断开事件和登录结果事件。
     private void OnEnable() {
         NetworkClient.OnDisconnectedEvent -= OnClientDisconnected;
         NetworkClient.OnDisconnectedEvent += OnClientDisconnected;
         TryResolveAuthenticator();
-        Subscribe();
+        SubscribeEvents();
         RefreshVisibility(true);
     }
 
     // 首次启动时补齐认证器引用并关闭正式构建中的调试启动面板。
     private void Start() {
         TryResolveAuthenticator();
-        Subscribe();
         RefreshVisibility(true);
         DisableDevHudInBuild();
 
@@ -65,7 +62,7 @@ public sealed class LoginPanel : MonoBehaviour {
     // 失活时取消订阅。
     private void OnDisable() {
         NetworkClient.OnDisconnectedEvent -= OnClientDisconnected;
-        Unsubscribe();
+        UnsubscribeEvents();
     }
 
     // 销毁时移除按钮监听。
@@ -87,28 +84,20 @@ public sealed class LoginPanel : MonoBehaviour {
             authenticator = manager.authenticator as AccountAuthenticator;
     }
 
-    // 订阅认证器的登录与注册结果。
-    private void Subscribe() {
-        if (subscribed || authenticator == null)
-            return;
-
-        authenticator.LoginSucceeded += OnLoginSucceeded;
-        authenticator.LoginFailed += OnLoginFailed;
-        authenticator.RegisterSucceeded += OnRegisterSucceeded;
-        authenticator.RegisterFailed += OnRegisterFailed;
-        subscribed = true;
+    // 订阅事件中心的登录与注册结果。
+    private void SubscribeEvents() {
+        EventCenter.Subscribe<LoginSucceededEvent>(OnLoginSucceeded);
+        EventCenter.Subscribe<LoginFailedEvent>(OnLoginFailed);
+        EventCenter.Subscribe<RegisterSucceededEvent>(OnRegisterSucceeded);
+        EventCenter.Subscribe<RegisterFailedEvent>(OnRegisterFailed);
     }
 
-    // 取消认证器事件订阅。
-    private void Unsubscribe() {
-        if (!subscribed || authenticator == null)
-            return;
-
-        authenticator.LoginSucceeded -= OnLoginSucceeded;
-        authenticator.LoginFailed -= OnLoginFailed;
-        authenticator.RegisterSucceeded -= OnRegisterSucceeded;
-        authenticator.RegisterFailed -= OnRegisterFailed;
-        subscribed = false;
+    // 取消登录与注册结果订阅。
+    private void UnsubscribeEvents() {
+        EventCenter.Unsubscribe<LoginSucceededEvent>(OnLoginSucceeded);
+        EventCenter.Unsubscribe<LoginFailedEvent>(OnLoginFailed);
+        EventCenter.Unsubscribe<RegisterSucceededEvent>(OnRegisterSucceeded);
+        EventCenter.Unsubscribe<RegisterFailedEvent>(OnRegisterFailed);
     }
 
     // 在登录阶段显示面板，进入对局或专用服务器时隐藏。
@@ -180,30 +169,30 @@ public sealed class LoginPanel : MonoBehaviour {
     }
 
     // 登录成功，等待本地玩家生成后面板自动隐藏。
-    private void OnLoginSucceeded() {
+    private void OnLoginSucceeded(LoginSucceededEvent evt) {
         waitingForResponse = false;
         ShowStatus("登录成功");
     }
 
     // 登录失败时恢复按钮并显示服务端提示。
-    private void OnLoginFailed(byte code, string message) {
+    private void OnLoginFailed(LoginFailedEvent evt) {
         waitingForResponse = false;
         SetButtonsInteractable(true);
         if (passwordInput != null)
             passwordInput.text = string.Empty;
-        ShowStatus(string.IsNullOrEmpty(message) ? "登录失败" : message);
+        ShowStatus(string.IsNullOrEmpty(evt.Message) ? "登录失败" : evt.Message);
     }
 
     // 注册成功后认证器会自动登录，按钮保持禁用。
-    private void OnRegisterSucceeded() {
+    private void OnRegisterSucceeded(RegisterSucceededEvent evt) {
         ShowStatus("注册成功，正在登录…");
     }
 
     // 注册失败时恢复按钮并显示服务端提示。
-    private void OnRegisterFailed(byte code, string message) {
+    private void OnRegisterFailed(RegisterFailedEvent evt) {
         waitingForResponse = false;
         SetButtonsInteractable(true);
-        ShowStatus(string.IsNullOrEmpty(message) ? "注册失败" : message);
+        ShowStatus(string.IsNullOrEmpty(evt.Message) ? "注册失败" : evt.Message);
     }
 
     // 连接断开时恢复可重试状态。

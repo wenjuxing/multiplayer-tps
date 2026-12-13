@@ -39,6 +39,7 @@ public class EnemyHealth : NetworkBehaviour {
         // 生命耗尽时触发死亡事件
         if (health == 0 && oldHealth > 0) {
             Death?.Invoke();
+            EventCenter.Publish(new EnemyDiedEvent(netId, GetEnemyId()));
             RpcOnDeath();
         }
     }
@@ -48,7 +49,13 @@ public class EnemyHealth : NetworkBehaviour {
     private void RpcOnDeath() {
         if (!isServer) {
             Death?.Invoke();
+            EventCenter.Publish(new EnemyDiedEvent(netId, GetEnemyId()));
         }
+    }
+
+    // 读取由 ClientEnemySpawner 同步的敌人目录 ID
+    private string GetEnemyId() {
+        return TryGetComponent(out ClientEnemySpawner spawner) ? spawner.EnemyId : string.Empty;
     }
 
     // 响应网络变量同步钩子
