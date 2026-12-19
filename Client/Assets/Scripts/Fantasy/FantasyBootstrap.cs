@@ -40,6 +40,15 @@ namespace FPSGame.Client
         // 左键开火请求与响应日志
         private CombatInput combatInput;
 
+        // 开火特效与占位音效的播放和清理
+        private ShotEffects shotEffects;
+
+        // 准星与命中标记的绘制和计时
+        private HitMarkerUI hitMarkerUI;
+
+        // 本地血量与死亡倒计时 HUD
+        private HealthHUD healthHUD;
+
         // 简单胶囊本地玩家对象
         private GameObject localPlayer;
 
@@ -83,21 +92,55 @@ namespace FPSGame.Client
             }
         }
 
-        // 每帧驱动输入采样与本地预测表现
+        // 每帧驱动输入采样、本地预测与表现层更新
         private void Update()
         {
-            if (inputSampler != null)
+            // 本地玩家存活时才驱动移动输入与开火；死亡期间暂停采样、预测与开火请求
+            if (predictedPlayer != null && predictedPlayer.IsAlive)
             {
-                inputSampler.Update(Time.deltaTime);
+                if (inputSampler != null)
+                {
+                    inputSampler.Update(Time.deltaTime);
+                }
+
+                if (combatInput != null)
+                {
+                    combatInput.Update();
+                }
             }
 
-            if (combatInput != null)
+            // 表现层每帧推进特效寿命、命中标记计时与快照血量 HUD
+            if (shotEffects != null)
             {
-                combatInput.Update();
+                shotEffects.Update(Time.deltaTime);
+            }
+
+            if (hitMarkerUI != null)
+            {
+                hitMarkerUI.Update(Time.deltaTime);
+            }
+
+            if (healthHUD != null)
+            {
+                healthHUD.Update(predictedPlayer, Time.timeAsDouble);
             }
 
             UpdatePresentation();
             UpdateRemoteViews();
+        }
+
+        // 在 IMGUI 中绘制准星、命中标记与血量 HUD，本地死亡或尚无快照时隐藏准星与标记
+        private void OnGUI()
+        {
+            if (hitMarkerUI == null || healthHUD == null)
+            {
+                return;
+            }
+
+            // 只有已收到包含本地玩家的快照且存活时才显示准星与命中标记
+            var localAlive = predictedPlayer != null && predictedPlayer.HasSnapshot && predictedPlayer.IsAlive;
+            hitMarkerUI.Draw(localAlive);
+            healthHUD.Draw();
         }
 
         // 读取关卡 JSON 构建共享碰撞，创建预测对象、胶囊本地玩家与相机跟随
@@ -132,8 +175,13 @@ namespace FPSGame.Client
 
             predictedPlayer = new PredictedPlayer(collision);
             predictedPlayer.SetPlayerId(connection.PlayerId);
+            shotEffects = new ShotEffects();
+            hitMarkerUI = new HitMarkerUI();
+            healthHUD = new HealthHUD();
+
+            // 开火输入复用同一套特效与命中标记对象，保证响应能立即驱动表现
             inputSampler = new InputSampler(connection, predictedPlayer);
-            combatInput = new CombatInput(connection, predictedPlayer);
+            combatInput = new CombatInput(connection, predictedPlayer, shotEffects, hitMarkerUI);
             entityViewManager = new EntityViewManager();
             connection.SnapshotReceived += HandleSnapshot;
 
@@ -241,12 +289,31 @@ namespace FPSGame.Client
             entityViewManager.UpdateViews(snapshots, renderTime);
         }
 
-        // 清理本地胶囊、输入采样与远端视图
+        // 清理特效、界面、本地胶囊、输入采样与远端视图
         private void CleanupWorld()
         {
             if (connection != null)
             {
                 connection.SnapshotReceived -= HandleSnapshot;
+            }
+
+            // 立即销毁全部特效对象、材质与音源，并隐藏 HUD 与准星
+            if (shotEffects != null)
+            {
+                shotEffects.Dispose();
+                shotEffects = null;
+            }
+
+            if (hitMarkerUI != null)
+            {
+                hitMarkerUI.Reset();
+                hitMarkerUI = null;
+            }
+
+            if (healthHUD != null)
+            {
+                healthHUD.Reset();
+                healthHUD = null;
             }
 
             // 销毁全部远端胶囊并清空视图表

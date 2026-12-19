@@ -43,6 +43,15 @@ namespace FPSGame.Client
         // 当前垂直视角弧度。
         public float Pitch => pitch;
 
+        // 最近一次快照中本地玩家是否存活，用于死亡期间暂停输入与预测。
+        public bool IsAlive { get; private set; } = true;
+
+        // 最近一次快照中本地玩家的血量，仅用于表现层显示。
+        public float Health { get; private set; } = 100f;
+
+        // 是否已收到至少一帧包含本地玩家的快照。
+        public bool HasSnapshot { get; private set; }
+
         // 使用共享碰撞世界创建预测状态，初始位置为关卡出生点。
         public PredictedPlayer(CollisionWorld world)
         {
@@ -86,6 +95,21 @@ namespace FPSGame.Client
                 return;
             }
 
+            // 记录快照中的存活与血量状态，供输入门控与 HUD 显示使用。
+            IsAlive = remote.Alive;
+            Health = remote.Health;
+            HasSnapshot = true;
+
+            // 死亡快照：服务端停止确认输入，清空未确认队列并直接对齐到权威状态，不重放任何输入。
+            if (!remote.Alive)
+            {
+                pendingInputs.Clear();
+                position = new Vec3(remote.X, remote.Y, remote.Z);
+                velocity = new Vec3(remote.VX, remote.VY, remote.VZ);
+                yaw = remote.Yaw;
+                return;
+            }
+
             // 已按序号发送的输入连续排列，从队首移除所有不大于确认序号的项。
             var confirmedCount = 0;
             while (confirmedCount < pendingInputs.Count && pendingInputs[confirmedCount].InputTick <= frame.LastAckInput)
@@ -118,6 +142,9 @@ namespace FPSGame.Client
             velocity = Vec3.Zero;
             yaw = 0f;
             pitch = 0f;
+            IsAlive = true;
+            Health = 100f;
+            HasSnapshot = false;
         }
 
         // 使用共享移动规则以固定步长推进一条输入。

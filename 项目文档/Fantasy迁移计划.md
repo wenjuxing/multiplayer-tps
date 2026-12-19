@@ -46,7 +46,7 @@
 | T08 | P2 | 服务端移动 + 客户端输入/预测（单玩家） | T07 | [x] |
 | T09 | P2 | 远端玩家插值与双客户端验证 | T08 | [x] |
 | T10 | P3 | 服务端射击校验、伤害与死亡 | T08 | [x] |
-| T11 | P3 | 客户端开火表现与命中反馈 | T10 | [ ] |
+| T11 | P3 | 客户端开火表现与命中反馈 | T10 | [x] |
 | T12 | P3 | 角色外观与武器数值迁移 | T06, T10 | [ ] |
 | T13 | P4 | 账号登录迁移（MySQL） | T06 | [ ] |
 | T14 | P4 | 敌人与 AI 迁移 | T10, T12 | [ ] |
@@ -648,20 +648,22 @@ try {
 
 ## T11 客户端开火表现与命中反馈
 
+> **OpenSpec 变更：** `openspec/changes/add-client-shot-feedback/`
+
 **目标：** 开火有枪口火光、弹道线、命中特效与准星反馈，全部由服务端结果驱动。
 
 **改动文件：**
 - 新建：`Client/Assets/Scripts/Fantasy/Presentation/ShotEffects.cs`、`HitMarkerUI.cs`、`HealthHUD.cs`
-- 修改：`CombatInput.cs`、`FantasyBootstrap.cs`
-- 新建预制体：`Client/Assets/GameAssets/Fantasy/ShotEffect.prefab`（可用简单 ParticleSystem/LineRenderer）
+- 修改：`CombatInput.cs`、`PredictedPlayer.cs`、`FantasyBootstrap.cs`
+- 新建预制体与材质：`Client/Assets/Fantasy/Resources/ShotEffect.prefab`、`ShotEffectBase.mat`（原计划位于 `Client/Assets/GameAssets/Fantasy/`，因 Fantasy 程序集不引用旧 AssetBundleManager，改用与 `CapsuleBase.mat` 一致的 `Resources` 加载模式）
 
 **步骤：**
 
-- [ ] 本地开火立即播放枪口火光与声音（表现层预测），弹道终点以服务端响应为准。
-- [ ] 命中玩家显示准星命中标记 100 ms；命中场景显示不同颜色/音效。
-- [ ] HUD 显示本地血量与死亡倒计时，数据来自快照；死亡时隐藏武器、禁用输入。
-- [ ] 所有特效对象 1 秒内回收/销毁，避免泄漏。
-- [ ] 服务端仍为唯一伤害来源；客户端特效不修改任何血量。
+- [x] 本地开火立即播放枪口火光与声音（表现层预测），弹道终点以服务端响应为准。
+- [x] 命中玩家显示准星命中标记 100 ms；命中场景显示不同颜色/音效。
+- [x] HUD 显示本地血量与死亡倒计时，数据来自快照；死亡时隐藏武器、禁用输入。
+- [x] 所有特效对象 1 秒内回收/销毁，避免泄漏。
+- [x] 服务端仍为唯一伤害来源；客户端特效不修改任何血量。
 
 **验证：**
 - 命中/未命中/命中场景三种反馈可区分。
@@ -671,6 +673,8 @@ try {
 **提交：** `feat(client): 射击与命中表现`
 
 **完成标准：** 战斗反馈完整且不反向影响服务端状态。
+
+**执行记录（2026-12-19）：** 新增客户端 `Presentation/ShotEffects.cs`、`HitMarkerUI.cs`、`HealthHUD.cs`：左键开火本地立即播放黄色枪口短亮线与代码合成的占位枪声（表现层预测），收到服务端接受的 `G2C_FireResponse` 后按响应 `HitX/Y/Z` 绘制弹道线，命中玩家/场景分别在命中点播放红/黄小球特效与 880 Hz/220 Hz 命中音，准星命中标记显示 100 ms 并以红/黄颜色区分命中类型，未命中只有弹道线；所有特效寿命 0.06/0.12/0.25 秒并在 `Update` 到期销毁，`Dispose` 立即销毁活动对象、运行时材质、`AudioSource` 与生成的 `AudioClip`。`HitMarkerUI` 与 `HealthHUD` 通过 `FantasyBootstrap.OnGUI` 以 IMGUI 绘制准星、命中标记、快照血量 `HP` 与死亡倒计时 `RESPAWN IN 3.0s`（与服务端 `RespawnDelaySeconds` 对应），未收到本地快照、死亡或清理时隐藏准星与 HUD。`PredictedPlayer` 新增 `IsAlive`/`Health`/`HasSnapshot`，死亡快照清空未确认输入、对齐快照状态且不重放，复活快照后恢复预测；`CombatInput` 注入 `ShotEffects`/`HitMarkerUI`，服务端拒绝时仅记录日志不产生弹道/命中/标记；`FantasyBootstrap` 创建、逐帧更新、绘制与清理表现对象，死亡期间暂停 `InputSampler` 与 `CombatInput`。预制体与材质沿用 `CapsuleBase.mat` 的 `Resources` 模式放在 `Client/Assets/Fantasy/Resources/ShotEffect.prefab`、`ShotEffectBase.mat`（原计划 `GameAssets/Fantasy/ShotEffect.prefab` 调整，避免依赖旧 `AssetBundleManager` 与场景序列化引用）。验证：Unity 编辑器占用工程期间使用 Unity 生成引用做客户端离线编译 0 警告 0 错误，Unity 导入后用户确认 Console 无报错；`dotnet build Server/FPSGame.Server.sln` 0 警告 0 错误，服务端启动日志含 `Level TestScene loaded: boxes=1 capsules=0 spawn=(0,1,0)`、`[World] simulation started`、`Process:1 Startup Complete SceneCount=1`，`git diff -- Server/ Tools/Protocol/` 为空；用户确认双客户端手工验收通过（命中玩家、死亡倒计时与复活、死亡期间输入禁用、未命中、拒绝与连射、断线清理）。已知限制：当前 `TestScene` 仅导出地面且客户端射线水平，`Hit=2` 场景命中反馈无法在正常游玩中触发（分支已实现，可在两侧 `TestScene.json` 临时加入前方盒体验证）；T11 尚无独立武器模型，死亡隐藏武器先表现为隐藏准星与禁用开火，T12 绑定外观后沿用同一存活状态。未修改协议、生成代码、服务端、场景、`TestScene` 与 Mirror 业务代码，未新增自动化测试。提交：`feat(client): 射击与命中表现`。
 
 ---
 

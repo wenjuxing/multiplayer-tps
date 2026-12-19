@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 
 namespace FPSGame.Client
 {
-    // 采集鼠标左键开火输入，向服务端发送 C2G_FireRequest 并打印命中结果
+    // 采集鼠标左键开火输入，向服务端发送 C2G_FireRequest 并按响应驱动开火与命中表现
     public sealed class CombatInput
     {
         // 射线起点相对胶囊中心的高度偏移，近似眼睛/胸口位置，单位为米
@@ -18,14 +18,22 @@ namespace FPSGame.Client
         // 本地预测对象，提供开火起点与朝向
         private readonly PredictedPlayer predicted;
 
+        // 开火特效与占位音效
+        private readonly ShotEffects shotEffects;
+
+        // 准星命中标记
+        private readonly HitMarkerUI hitMarkerUI;
+
         // 客户端开火序号，仅用于日志排查
         private uint clientTick;
 
-        // 绑定连接与本地预测对象
-        public CombatInput(FantasyConnection connection, PredictedPlayer predicted)
+        // 绑定连接、本地预测对象与表现层组件
+        public CombatInput(FantasyConnection connection, PredictedPlayer predicted, ShotEffects shotEffects, HitMarkerUI hitMarkerUI)
         {
             this.connection = connection;
             this.predicted = predicted;
+            this.shotEffects = shotEffects;
+            this.hitMarkerUI = hitMarkerUI;
         }
 
         // 每帧检测左键按下并发送一次开火请求
@@ -47,7 +55,7 @@ namespace FPSGame.Client
             SendFire(session);
         }
 
-        // 用本地预测位置与水平朝向前方构造射线，异步等待服务端响应并打印结果
+        // 用本地预测位置与水平朝向前方构造射线，异步等待服务端响应并播放命中反馈
         private async void SendFire(Session session)
         {
             try
@@ -61,6 +69,9 @@ namespace FPSGame.Client
                 }
 
                 clientTick++;
+                // 本地开火立即播放枪口火光与枪声，作为表现层预测，弹道终点仍以服务端响应为准
+                shotEffects?.PlayMuzzle(origin, direction);
+
                 // 响应对象来自对象池，用完立即归还
                 using var response = await session.C2G_FireRequest(
                     origin.X, origin.Y, origin.Z,
@@ -73,19 +84,28 @@ namespace FPSGame.Client
                     return;
                 }
 
-                // 服务端拒绝时打印错误码，成功时按命中类型打印结果
+                // 服务端拒绝时只打印错误码，不产生弹道、命中特效或命中标记
                 if (response.ErrorCode != 0)
                 {
                     Debug.Log($"[Combat] fire rejected error={response.ErrorCode}");
                     return;
                 }
 
+                // 弹道终点以服务端响应命中点为准，未命中时为服务端返回的射程终点
+                var hitPoint = new Vec3(response.HitX, response.HitY, response.HitZ);
+                shotEffects?.PlayTracer(origin, hitPoint);
+
+                // 命中玩家与命中场景使用不同颜色与音效的反馈，未命中只有弹道线
                 if (response.Hit == 1u)
                 {
+                    shotEffects?.PlayHit(hitPoint, true);
+                    hitMarkerUI?.ShowHit(true);
                     Debug.Log($"[Combat] hit player target={response.TargetId} point=({response.HitX:0.###},{response.HitY:0.###},{response.HitZ:0.###})");
                 }
                 else if (response.Hit == 2u)
                 {
+                    shotEffects?.PlayHit(hitPoint, false);
+                    hitMarkerUI?.ShowHit(false);
                     Debug.Log($"[Combat] hit scene point=({response.HitX:0.###},{response.HitY:0.###},{response.HitZ:0.###})");
                 }
                 else
