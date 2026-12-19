@@ -2,17 +2,14 @@ using System;
 using System.Threading.Tasks;
 using Fantasy;
 using Fantasy.Network;
+using FPSGame.Shared.Auth;
 using UnityEngine;
 
 namespace FPSGame.Client
 {
-    // 管理客户端的 KCP 连接、开发期登录、快照接收与断线通知
+    // 管理客户端的 KCP 连接、账号登录、快照接收与断线通知
     public sealed class FantasyConnection : IDisposable
     {
-        // 开发期账号密码，T13 接入真实账号后替换
-        private const string DevAccount = "dev";
-        private const string DevPassword = "dev";
-
         // 当前连接，登录成功后可用
         public Session Session { get; private set; }
 
@@ -21,6 +18,12 @@ namespace FPSGame.Client
 
         // 服务端分配的英雄编号，用于查找本地角色外观
         public uint HeroId { get; private set; }
+
+        // 登录成功后的规范化账号，断线或释放时清空
+        public string Account { get; private set; } = string.Empty;
+
+        // 最近一次登录失败的客户端提示文案
+        public string LastLoginError { get; private set; } = string.Empty;
 
         // 最近连接收到的快照历史，登录成功后创建，断线或释放时清空
         public SnapshotBuffer Snapshots { get; private set; }
@@ -31,16 +34,11 @@ namespace FPSGame.Client
         // 断线通知，参数为断开原因
         public event Action<SessionDisconnectReason> Disconnected;
 
-        // 使用开发期账号连接本地服
-        public Task ConnectAsync(string host, int port)
-        {
-            return ConnectAsync(host, port, DevAccount, DevPassword);
-        }
-
-        // 连接服务器并发送登录请求
-        public async Task ConnectAsync(string host, int port, string account, string password)
+        // 连接服务器并使用调用方传入的账号密码登录，返回是否登录成功
+        public async Task<bool> ConnectAsync(string host, int port, string account, string password)
         {
             Dispose();
+            LastLoginError = string.Empty;
 
             // 使用完整类型名，避免与当前 Session 属性同名
             var session = await Fantasy.Session.Connect($"{host}:{port}", NetworkProtocolType.KCP);
@@ -51,18 +49,23 @@ namespace FPSGame.Client
             using var response = await session.C2G_LoginRequest(account, password);
             if (response.ErrorCode != 0)
             {
-                Debug.LogError($"[Login] failed error={response.ErrorCode}");
+                // 登录失败时保存中文文案并关闭本次连接，不保留任何登录状态
+                LastLoginError = MapLoginError(response.ErrorCode);
+                Debug.LogError($"[Login] failed error={response.ErrorCode} message={LastLoginError}");
                 Dispose();
-                return;
+                return false;
             }
 
+            // 保存服务端返回的编号与规范化账号，日志不记录密码
             PlayerId = response.PlayerId;
             HeroId = response.HeroId;
-            Debug.Log($"[Login] success playerId={PlayerId} heroId={HeroId}");
+            Account = AccountRules.NormalizeUsername(account);
+            Debug.Log($"[Login] success playerId={PlayerId} heroId={HeroId} account={Account}");
 
             // 登录成功后开始接收服务端推送的快照
             Snapshots = new SnapshotBuffer();
             session.On<G2C_Snapshot>(HandleSnapshot);
+            return true;
         }
 
         // 在回调内把池化快照复制进缓冲，并通知外部本次新帧
@@ -89,8 +92,7 @@ namespace FPSGame.Client
             {
                 // Session 释放时会自动清空监听，这里只清理本地引用
                 Session = null;
-                PlayerId = 0;
-                HeroId = 0;
+                ClearLoginState();
                 if (Snapshots != null)
                 {
                     Snapshots.Clear();
@@ -118,8 +120,33 @@ namespace FPSGame.Client
             Session.Disconnected -= HandleDisconnected;
             Session.Dispose();
             Session = null;
+            ClearLoginState();
+        }
+
+        // 清空玩家编号、英雄编号与账号等登录状态
+        private void ClearLoginState()
+        {
             PlayerId = 0;
             HeroId = 0;
+            Account = string.Empty;
+        }
+
+        // 把服务端错误码映射为客户端提示文案，数值沿用旧账号结果码
+        private static string MapLoginError(uint errorCode)
+        {
+            switch (errorCode)
+            {
+                case 1:
+                    return "用户名或密码格式不正确";
+                case 2:
+                    return "用户名或密码错误";
+                case 3:
+                    return "尝试过多，请稍后再试";
+                case 5:
+                    return "服务暂不可用";
+                default:
+                    return "登录失败";
+            }
         }
     }
 }

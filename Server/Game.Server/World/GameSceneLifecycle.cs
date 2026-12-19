@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Fantasy;
 using Fantasy.Assembly;
 using Fantasy.Tasks;
+using FPSGame.Server.Accounts;
 using FPSGame.Shared;
 using FPSGame.Shared.Simulation;
 
@@ -26,6 +27,9 @@ namespace FPSGame.Server.World
 
         // 当前世界模拟，供登录处理器、输入处理器与断线清理访问。
         public static WorldSimulation? Simulation { get; private set; }
+
+        // 当前账号服务，供登录处理器校验账号密码；配置缺失或初始化失败时为 null。
+        public static AccountService? Accounts { get; private set; }
 
         // 保存逻辑计时器编号，销毁时用于停止。
         private long logicTimerId;
@@ -56,6 +60,7 @@ namespace FPSGame.Server.World
             var collision = CollisionWorld.FromLevel(data);
             var simulation = new WorldSimulation(collision);
             Simulation = simulation;
+            Accounts = AccountServiceFactory.CreateFromEnvironment();
             lastLogicPollSeconds = logicClock.Elapsed.TotalSeconds;
             logicAccumulatorSeconds = 0.0;
             logicTimerId = scene.TimerScheduler.RepeatedTimer(LogicPollIntervalMs, UpdateLogic);
@@ -92,6 +97,7 @@ namespace FPSGame.Server.World
             scene.TimerScheduler.Remove(logicTimerId);
             scene.TimerScheduler.Remove(snapshotTimerId);
             Simulation = null;
+            Accounts = null;
             Log.Info("[World] simulation stopped");
             await FTask.CompletedTask;
         }

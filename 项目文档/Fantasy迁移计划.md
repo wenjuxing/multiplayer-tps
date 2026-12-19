@@ -48,7 +48,7 @@
 | T10 | P3 | 服务端射击校验、伤害与死亡 | T08 | [x] |
 | T11 | P3 | 客户端开火表现与命中反馈 | T10 | [x] |
 | T12 | P3 | 角色外观与武器数值迁移 | T06, T10 | [x] |
-| T13 | P4 | 账号登录迁移（MySQL） | T06 | [ ] |
+| T13 | P4 | 账号登录迁移（MySQL） | T06 | [x] |
 | T14 | P4 | 敌人与 AI 迁移 | T10, T12 | [ ] |
 | T15 | P4 | Fantasy 主场景完整对局 | T09, T11, T12, T13, T14 | [ ] |
 | T16 | P4 | 移除旧 Mirror 业务代码与场景引用 | T15 | [ ] |
@@ -720,6 +720,8 @@ try {
 
 ## T13 账号登录迁移（MySQL）
 
+> **OpenSpec 变更：** `openspec/changes/migrate-mysql-account-login/`
+
 **目标：** 用现有 MySQL 账号体系替换 T06 的开发登录，服务端保持纯 C#。
 
 **改动文件：**
@@ -735,11 +737,11 @@ try {
 
 **步骤：**
 
-- [ ] 把纯 C# 的账号代码从 `Client/Assets/Scripts/Server/Accounts`、`Database` **复制**到服务端项目；旧文件保留到 T16 统一删除，避免提前破坏 Mirror 回滚路径。去掉 `UnityEngine` 配置依赖，连接串改为环境变量 `FPSGAME_MYSQL`（与现有部署脚本一致）。
-- [ ] 添加 NuGet 包并锁定版本：`MySqlConnector`、`BCrypt.Net-Next`（工作因子 12，保持现有行为）。
-- [ ] 保留登录失败锁定与假哈希校验，避免账号枚举与暴力破解。
-- [ ] 客户端登录失败显示错误文案；成功后保存 `PlayerId` 与账号。
-- [ ] 更新 `Tools/deploy/README.md` 中连接串说明，不提交真实凭据。
+- [x] 把纯 C# 的账号代码从 `Client/Assets/Scripts/Server/Accounts`、`Database` **复制**到服务端项目；旧文件保留到 T16 统一删除，避免提前破坏 Mirror 回滚路径。去掉 `UnityEngine` 配置依赖，连接串改为环境变量 `FPSGAME_MYSQL`（与现有部署脚本一致）。
+- [x] 添加 NuGet 包并锁定版本：`MySqlConnector`、`BCrypt.Net-Next`（工作因子 12，保持现有行为）。
+- [x] 保留登录失败锁定与假哈希校验，避免账号枚举与暴力破解。
+- [x] 客户端登录失败显示错误文案；成功后保存 `PlayerId` 与账号。
+- [x] 更新 `Tools/deploy/README.md` 中连接串说明，不提交真实凭据。
 
 **验证：**
 - 正确账号密码登录成功；错误密码返回统一失败；连续失败达到阈值后锁定。
@@ -749,6 +751,8 @@ try {
 **提交：** `feat(server): 迁移 MySQL 账号登录`
 
 **完成标准：** 真实账号可登录，服务端账号代码纯 C#，凭据不入库。
+
+**执行记录（2026-12-19）：** 已完成 T13。新增纯 C# `Shared/Runtime/Auth/AccountRules.cs`（`FPSGame.Shared.Auth.AccountRules`，含 `.meta`），旧 `Client/Assets/Scripts/Shared/Auth/AccountRules.cs` 保持不变。服务端新增 `Server/Game.Server/Accounts/`：`AccountService`、`PasswordHasher`（BCrypt 工作因子 12 与假哈希）、`LoginAttemptLimiter`（10 分钟 5 次失败锁定 5 分钟，加锁保护并发访问）、`PlayerAccountRepository`（MySqlConnector 原生参数化 SQL，不引入 Dapper，5 秒命令超时）、`MySqlConnectionFactory`、`AccountServiceFactory` 及结果/实体类型；`Game.Server.csproj` 固定 `MySqlConnector 2.6.2`、`BCrypt.Net-Next 4.0.3`。`AccountServiceFactory` 按用户决定只读环境变量 `FPSGAME_MYSQL`（不兼容 `FPSGAME_DB_CONNECTION`），在 `GameSceneLifecycle.OnCreate` 创建并挂到 `Accounts`，配置缺失或初始化失败时记录一次日志并返回 null，`OnDestroy` 置空。`C2G_LoginRequestHandler` 改为调用 `AccountService.LoginAsync`，成功写入规范化 `Account` 与 `PlayerId` 并返回 `HeroId=1001`，失败按 `LoginResult` 映射 `ErrorCode`（1 输入不合法、2 凭据错误、3 锁定、5 服务不可用），不分配 `PlayerId`、不创建 `SessionPlayer`；日志不含密码、哈希或连接串。`SessionPlayer` 仅更新注释。客户端按用户决定新增轻量 IMGUI 登录表单 `Presentation/LoginForm.cs`（共享 `AccountRules` 本地校验、提交中禁用、失败保留账号并清空密码）；`FantasyConnection` 移除 `DevAccount`/`DevPassword` 与无凭据重载，`ConnectAsync(host, port, account, password)` 返回 `Task<bool>`，新增 `Account` 与 `LastLoginError`，错误码 1/2/3/5 映射中文文案，成功后保存 `PlayerId`/`HeroId`/规范化 `Account`，失败、断线或 `Dispose` 清空登录状态并关闭连接；`FantasyBootstrap` 改为先显示登录表单，提交成功后隐藏表单并 `InitializeWorld()`，连接异常显示“无法连接服务器”并允许重试。未修改协议、两端 `Generated/**`、旧 Mirror 账号脚本与 `TestScene`。验证：`dotnet build Server/FPSGame.Server.sln` 0 警告 0 错误（`project.assets.json` 两包版本 2.6.2 / 4.0.3）；`rg "UnityEngine|UnityEditor|Dapper|FPSGAME_DB_CONNECTION" Server/` 与 `rg "UnityEngine|UnityEditor|Fantasy" Shared/Runtime/Auth` 无匹配；离线 Roslyn 编译 `FPSGame.Shared`、`FPSGame.Client.Fantasy`、`Assembly-CSharp` 均 0 错误（仅有旧字段未赋值的 CS0649 警告）。服务端未设置 `FPSGAME_MYSQL` 启动：日志含 `[Login] 未配置环境变量 FPSGAME_MYSQL，登录将返回服务暂不可用`、`[World] simulation started`、`Process:1 Startup Complete SceneCount=1`，UDP `127.0.0.1:20000` 监听，终止后端口释放；设置 `FPSGAME_MYSQL`（本地 `127.0.0.1:3306/tpsgame`）启动：日志只含 `[Login] 数据库连接串来源: 环境变量 FPSGAME_MYSQL`，校验日志不含连接串与口令。临时验证程序（已删除）调用 `AccountService` 实测：注册 `Success`、正确凭据（含大小写与首尾空白规范化）`Success`、错误密码与不存在账号 `InvalidCredentials`、非法输入 `InvalidInput`、同一用户名 5 次失败后 `Locked`、无效端口数据库连接 `ServiceUnavailable` 且错误上报 1 次，临时账号已删除。通过反射与 IL 检查确认 Fantasy 服务端 `SynchronizationContext.Run` 在 Scene 线程安装同步上下文，`await AccountService.LoginAsync` 后处理器续体回到 Fantasy 逻辑线程。`Tools/deploy/README.md` 已更新 `FPSGAME_MYSQL` 说明。未在 Unity 编辑器中手工验收（编辑器由用户操作），`FantasyTest` 登录表单实际登录、错误文案与手工场景待用户在 Play 时确认。未新增自动化测试。提交：`feat(server): 迁移 MySQL 账号登录`。
 
 ---
 

@@ -13,16 +13,16 @@ namespace FPSGame.Server.Sessions
         // 在线玩家表，v1 只有一个 Game Scene，暂时用静态表保存
         private static readonly Dictionary<long, SessionPlayer> onlinePlayers = new();
 
-        // 开发期玩家编号计数器，从 1 开始
+        // 玩家编号计数器，从 1 开始
         private static long nextPlayerId;
 
         // 服务端分配的玩家编号
         public long PlayerId;
 
-        // 登录账号，开发期不保存密码
+        // 规范化登录账号，不保存密码
         public string Account = string.Empty;
 
-        // 分配一个新的开发期玩家编号
+        // 分配一个新的玩家编号
         public static long AllocatePlayerId()
         {
             return Interlocked.Increment(ref nextPlayerId);

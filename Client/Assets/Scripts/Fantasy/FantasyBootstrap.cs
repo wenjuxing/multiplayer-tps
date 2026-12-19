@@ -26,6 +26,9 @@ namespace FPSGame.Client
         // 当前客户端连接，停止 Play 时关闭
         private FantasyConnection connection;
 
+        // 登录表单，登录成功后隐藏
+        private LoginForm loginForm;
+
         // 本地玩家的预测与回滚重放
         private PredictedPlayer predictedPlayer;
 
@@ -56,34 +59,47 @@ namespace FPSGame.Client
         // 跟随本地玩家的主相机
         private Camera followCamera;
 
-        // 创建 [Fantasy] 宿主对象、连接登录并初始化移动世界
-        private async void Start()
+        // 创建 [Fantasy] 宿主对象、连接与登录表单，等待玩家输入账号密码
+        private void Start()
+        {
+            // 使用完整类型名，避免与当前命名空间 FPSGame.Client 冲突
+            Fantasy.Client.Start();
+            Debug.Log("[Fantasy] Client started");
+
+            connection = new FantasyConnection();
+            connection.Disconnected += HandleDisconnected;
+            loginForm = new LoginForm();
+        }
+
+        // 使用表单提交的账号密码连接登录，成功进入世界，失败在表单显示文案
+        private async void HandleLoginSubmit(string account, string password)
         {
             try
             {
-                // 使用完整类型名，避免与当前命名空间 FPSGame.Client 冲突
-                Fantasy.Client.Start();
-                Debug.Log("[Fantasy] Client started");
+                var success = await connection.ConnectAsync("127.0.0.1", 20000, account, password);
 
-                connection = new FantasyConnection();
-                connection.Disconnected += HandleDisconnected;
-                await connection.ConnectAsync("127.0.0.1", 20000);
-
-                // 登录失败时 ConnectAsync 已释放连接，不初始化移动世界
-                if (connection.Session == null)
+                // 异步等待期间场景可能已销毁并清理表单，此时不再继续操作表现层
+                if (loginForm == null)
                 {
                     return;
                 }
 
+                if (!success)
+                {
+                    loginForm.ShowError(connection.LastLoginError);
+                    return;
+                }
+
+                // 登录成功先隐藏表单，再初始化移动与表现世界
+                loginForm.Hide();
                 InitializeWorld();
             }
             catch (Exception e)
             {
-                // 连接超时或服务器未启动时打印原因，不留下未处理异常
+                // 连接超时或服务器未启动时显示错误文案，允许玩家修改后重试
                 Debug.LogError($"[Fantasy] Connect failed: {e}");
-                CleanupWorld();
                 connection?.Dispose();
-                connection = null;
+                loginForm?.ShowError("无法连接服务器");
             }
         }
 
@@ -124,9 +140,15 @@ namespace FPSGame.Client
             UpdateRemoteViews();
         }
 
-        // 在 IMGUI 中绘制准星、命中标记与血量 HUD，本地死亡或尚无快照时隐藏准星与标记
+        // 在 IMGUI 中绘制登录表单，进入世界后绘制准星、命中标记与血量 HUD
         private void OnGUI()
         {
+            if (loginForm != null && loginForm.Visible)
+            {
+                loginForm.Draw(HandleLoginSubmit);
+                return;
+            }
+
             if (hitMarkerUI == null || healthHUD == null)
             {
                 return;
@@ -343,6 +365,7 @@ namespace FPSGame.Client
         private void OnDestroy()
         {
             CleanupWorld();
+            loginForm = null;
             if (connection != null)
             {
                 connection.Disconnected -= HandleDisconnected;

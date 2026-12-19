@@ -66,20 +66,22 @@ Unity 的 `Tools > FPSGame-Y1` 菜单调用编辑器构建工具，服务端产�
 
 ## 账号登录配置
 
-服务端启动时会读取以下配置；缺失时服务端仍会运行，但登录与注册返回“服务暂不可用”。
+服务端启动时会读取以下配置；缺失时服务端仍会运行，但登录返回“服务暂不可用”。
 
 ### 数据库连接串
 
+- 新 .NET 服务端（`Server/Game.Server`）只读取环境变量 `FPSGAME_MYSQL`，不读取其他变量或本地文件；变量缺失或为空白时服务端仍启动，但登录返回 `ErrorCode = 5`（服务暂不可用），启动日志只记录来源或缺失状态，不输出连接串。
 - 线上使用 `/etc/fpsgame/db.env`，由 systemd 的 `EnvironmentFile` 读取；文件权限建议 `600`，不要提交到仓库，也不要写进 Unity 场景或 AssetBundle。
 - 文件内容示例（按实际数据库账号替换；线上 LighthouseDB 填实例概要页的内网地址）：
 
   ```bash
-  FPSGAME_DB_CONNECTION=Server=<数据库内网地址>;Port=3306;Database=tpsgame;User ID=tpsgame_app;Password=替换为实际密码;
+  FPSGAME_MYSQL=Server=<数据库内网地址>;Port=3306;Database=tpsgame;User ID=tpsgame_app;Password=替换为实际密码;
   ```
 
 - 首次接入新数据库时，先执行 `Tools/deploy/sql/init-lighthouse-db.sql` 创建 `tpsgame` 库、`tpsgame_app` 账号和 `player_account` 表。
 
-- 本地开发可设置环境变量 `FPSGAME_DB_CONNECTION`，或把连接串写入 `Application.persistentDataPath/db_connection.txt`；也可用 `FPSGAME_DB_CONNECTION_FILE` 指向其他文件。
+- 本地开发可在启动服务端前设置 `FPSGAME_MYSQL`（例如 PowerShell：`$env:FPSGAME_MYSQL = "Server=127.0.0.1;Port=3306;Database=tpsgame;User ID=tpsgame_app;Password=替换为实际密码;"`），不要把真实连接串写入仓库或日志。
+- 旧 Unity 服务端（Mirror 流程，T17/T18 前保留）仍读取 `FPSGAME_DB_CONNECTION`，本地也可写入 `Application.persistentDataPath/db_connection.txt`（可用 `FPSGAME_DB_CONNECTION_FILE` 指向其他文件）；两种变量名不要混用。
 - `/etc/fpsgame` 目录建议权限 `700`，只允许服务运行用户与管理员访问。
 
 ### 加密密钥
