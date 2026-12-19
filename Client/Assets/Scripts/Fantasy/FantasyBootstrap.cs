@@ -37,6 +37,9 @@ namespace FPSGame.Client
         // 30 Hz 输入采样与发送
         private InputSampler inputSampler;
 
+        // 左键开火请求与响应日志
+        private CombatInput combatInput;
+
         // 简单胶囊本地玩家对象
         private GameObject localPlayer;
 
@@ -88,6 +91,11 @@ namespace FPSGame.Client
                 inputSampler.Update(Time.deltaTime);
             }
 
+            if (combatInput != null)
+            {
+                combatInput.Update();
+            }
+
             UpdatePresentation();
             UpdateRemoteViews();
         }
@@ -125,6 +133,7 @@ namespace FPSGame.Client
             predictedPlayer = new PredictedPlayer(collision);
             predictedPlayer.SetPlayerId(connection.PlayerId);
             inputSampler = new InputSampler(connection, predictedPlayer);
+            combatInput = new CombatInput(connection, predictedPlayer);
             entityViewManager = new EntityViewManager();
             connection.SnapshotReceived += HandleSnapshot;
 
@@ -260,6 +269,7 @@ namespace FPSGame.Client
             }
 
             inputSampler = null;
+            combatInput = null;
             predictedPlayer = null;
             followCamera = null;
             cameraVelocity = Vector3.zero;

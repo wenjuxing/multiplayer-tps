@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Fantasy;
 using Fantasy.Network;
+using FPSGame.Server.Combat;
 using FPSGame.Shared;
 using FPSGame.Shared.Simulation;
 
@@ -20,6 +21,9 @@ namespace FPSGame.Server.World
 
         // 新玩家初始血量。
         private const float InitialHealth = 100f;
+
+        // 玩家死亡后到复活的等待时间，单位为秒。
+        private const double RespawnDelaySeconds = 3.0;
 
         // 按键位中表示奔跑的最低标志位。
         private const uint RunButtonMask = 1u;
@@ -118,15 +122,16 @@ namespace FPSGame.Server.World
                 Health = InitialHealth,
                 AnimState = 0u,
                 LastAckInput = 0u,
-                Alive = true
+                Alive = true,
+                RespawnAtSeconds = 0.0
             };
             players.Add(playerId, state);
             sessions.Add(playerId, session);
             Log.Info($"[World] spawn player={playerId} pos={state.Position}");
         }
 
-        // 从出生偏移列表中选择第一个未被在线玩家占用的出生位置，避免多名玩家胶囊与相机重叠。
-        private Vec3 SelectSpawnPosition()
+        // 从出生偏移列表中选择第一个未被其他玩家占用的出生位置，excludePlayerId 用于复活时忽略自己。
+        private Vec3 SelectSpawnPosition(long excludePlayerId = 0)
         {
             for (var index = 0; index < SpawnOffsets.Length; index++)
             {
@@ -134,6 +139,11 @@ namespace FPSGame.Server.World
                 var occupied = false;
                 foreach (var state in players.Values)
                 {
+                    if (state.PlayerId == excludePlayerId)
+                    {
+                        continue;
+                    }
+
                     var offset = state.Position - candidate;
                     if (offset.X * offset.X + offset.Z * offset.Z < SpawnSeparation * SpawnSeparation)
                     {
@@ -168,6 +178,105 @@ namespace FPSGame.Server.World
 
             sessions.Remove(playerId);
             pendingInputs.Remove(playerId);
+        }
+
+        // 处理一次开火请求：校验存活、参数、射速与弹药，命中后结算伤害与死亡。
+        public void HandleFire(long playerId, C2G_FireRequest request, G2C_FireResponse response)
+        {
+            if (!players.TryGetValue(playerId, out var shooter))
+            {
+                response.ErrorCode = WeaponState.ErrorNotLoggedIn;
+                Log.Warning($"[Combat] fire rejected player={playerId} reason=unknown-player");
+                return;
+            }
+
+            var now = logClock.Elapsed.TotalSeconds;
+
+            // 死亡玩家不能开火，拒绝请求且不消耗弹药。
+            if (!shooter.Alive)
+            {
+                response.ErrorCode = WeaponState.ErrorDead;
+                Log.Info($"[Combat] fire rejected player={playerId} reason=dead");
+                return;
+            }
+
+            // 拒绝包含 NaN、无穷大或零方向的射线参数，不消耗弹药。
+            if (request == null ||
+                !float.IsFinite(request.OriginX) || !float.IsFinite(request.OriginY) || !float.IsFinite(request.OriginZ) ||
+                !float.IsFinite(request.DirX) || !float.IsFinite(request.DirY) || !float.IsFinite(request.DirZ))
+            {
+                response.ErrorCode = WeaponState.ErrorInvalidRequest;
+                Log.Info($"[Combat] fire rejected player={playerId} reason=invalid");
+                return;
+            }
+
+            // 方向由服务端归一化，零向量按非法请求拒绝。
+            var direction = Vec3.Normalize(new Vec3(request.DirX, request.DirY, request.DirZ));
+            if (direction.LengthSquared <= 0f)
+            {
+                response.ErrorCode = WeaponState.ErrorInvalidRequest;
+                Log.Info($"[Combat] fire rejected player={playerId} reason=invalid-direction");
+                return;
+            }
+
+            // 射速冷却或弹药校验失败时返回错误码且不扣弹药。
+            if (!shooter.Weapon.TryConsume(now, out var errorCode))
+            {
+                response.ErrorCode = errorCode;
+                var reason = errorCode == WeaponState.ErrorCooldown ? "cooldown" : "no-ammo";
+                Log.Info($"[Combat] fire rejected player={playerId} reason={reason} ammo={shooter.Weapon.Ammo}");
+                return;
+            }
+
+            // 用共享碰撞世界与玩家胶囊求最近命中，并填写响应。
+            var origin = new Vec3(request.OriginX, request.OriginY, request.OriginZ);
+            var hit = HitDetection.Cast(origin, direction, WeaponState.Range, world, players.Values, playerId);
+            response.Hit = hit.Hit;
+            response.TargetId = hit.TargetId;
+            response.HitX = hit.Point.X;
+            response.HitY = hit.Point.Y;
+            response.HitZ = hit.Point.Z;
+
+            // 命中存活玩家时扣血，血量归零后置死亡并安排 3 秒后复活。
+            if (hit.Hit == 1u && players.TryGetValue(hit.TargetId, out var target))
+            {
+                target.Health = MathF.Max(0f, target.Health - WeaponState.Damage);
+                if (target.Health <= 0f)
+                {
+                    target.Health = 0f;
+                    target.Alive = false;
+                    target.Velocity = Vec3.Zero;
+                    target.RespawnAtSeconds = now + RespawnDelaySeconds;
+                    Log.Info($"[Combat] fire player={playerId} accepted clientTick={request.ClientTick} ammo={shooter.Weapon.Ammo} " +
+                             $"hit=player target={target.PlayerId} damage={WeaponState.Damage:0.#} health={target.Health:0.#} killed=true");
+                }
+                else
+                {
+                    Log.Info($"[Combat] fire player={playerId} accepted clientTick={request.ClientTick} ammo={shooter.Weapon.Ammo} " +
+                             $"hit=player target={target.PlayerId} damage={WeaponState.Damage:0.#} health={target.Health:0.#} killed=false");
+                }
+            }
+            else if (hit.Hit == 2u)
+            {
+                Log.Info($"[Combat] fire player={playerId} accepted clientTick={request.ClientTick} ammo={shooter.Weapon.Ammo} " +
+                         $"hit=scene point={hit.Point} dist={hit.Distance:0.##}");
+            }
+            else
+            {
+                Log.Info($"[Combat] fire player={playerId} accepted clientTick={request.ClientTick} ammo={shooter.Weapon.Ammo} hit=none point={hit.Point}");
+            }
+        }
+
+        // 在出生位满血复活死亡玩家，并重置速度与武器状态。
+        private void Respawn(PlayerState state)
+        {
+            state.Position = SelectSpawnPosition(state.PlayerId);
+            state.Velocity = Vec3.Zero;
+            state.Health = InitialHealth;
+            state.Alive = true;
+            state.RespawnAtSeconds = 0.0;
+            state.Weapon.Reset();
+            Log.Info($"[Combat] respawn player={state.PlayerId} pos={state.Position} health={state.Health:0.#}");
         }
 
         // 校验并缓存玩家最新输入，不直接修改玩家状态。
@@ -224,10 +333,22 @@ namespace FPSGame.Server.World
         {
             tickStopwatch.Restart();
             var dt = 1f / GameConstants.TickRate;
+            var now = logClock.Elapsed.TotalSeconds;
 
-            // 每个玩家消费最新输入；没有新输入时仍以零移动方向步进。
+            // 每个玩家消费最新输入；死亡玩家跳过移动并在倒计时结束后复活。
             foreach (var state in players.Values)
             {
+                if (!state.Alive)
+                {
+                    pendingInputs.Remove(state.PlayerId);
+                    if (now >= state.RespawnAtSeconds)
+                    {
+                        Respawn(state);
+                    }
+
+                    continue;
+                }
+
                 var hasInput = pendingInputs.TryGetValue(state.PlayerId, out var input);
                 if (hasInput)
                 {
@@ -268,7 +389,6 @@ namespace FPSGame.Server.World
             logicSamples++;
 
             // 周期日志：每 5 秒输出指标，每 2 秒输出在线玩家位置。
-            var now = logClock.Elapsed.TotalSeconds;
             if (now - lastMetricsSeconds >= MetricsIntervalSeconds)
             {
                 lastMetricsSeconds = now;
@@ -320,14 +440,9 @@ namespace FPSGame.Server.World
                 snapshot.ServerTick = serverTick;
                 snapshot.LastAckInput = receiver.LastAckInput;
 
-                // 只把存活玩家写入快照。
+                // 所有在线玩家写入快照，死亡玩家通过 Alive 字段标记。
                 foreach (var state in players.Values)
                 {
-                    if (!state.Alive)
-                    {
-                        continue;
-                    }
-
                     var item = PlayerSnapshot.Create();
                     item.PlayerId = state.PlayerId;
                     item.X = state.Position.X;
@@ -339,6 +454,7 @@ namespace FPSGame.Server.World
                     item.VX = state.Velocity.X;
                     item.VY = state.Velocity.Y;
                     item.VZ = state.Velocity.Z;
+                    item.Alive = state.Alive;
                     snapshot.Players.Add(item);
                 }
 
@@ -360,7 +476,7 @@ namespace FPSGame.Server.World
             var size = 1 + VarintSize(snapshot.ServerTick) + 1 + VarintSize(snapshot.LastAckInput);
             var playersSize = 0;
 
-            // 每个玩家项包含编号、八个浮点字段与动画状态。
+            // 每个玩家项包含编号、八个浮点字段、动画状态与存活标记。
             for (var index = 0; index < snapshot.Players.Count; index++)
             {
                 var player = snapshot.Players[index];
@@ -368,6 +484,8 @@ namespace FPSGame.Server.World
                 // X、Y、Z、Yaw、Health、VX、VY、VZ 各为 1 字节标签加 4 字节浮点值。
                 playerSize += 8 * 5;
                 playerSize += 1 + VarintSize(player.AnimState);
+                // Alive 布尔字段为 1 字节标签加 1 字节值。
+                playerSize += 2;
                 playersSize += 1 + VarintSize((ulong)playerSize) + playerSize;
             }
 

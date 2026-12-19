@@ -35,6 +35,37 @@ namespace Fantasy
         }
 
         /// <summary>
+        /// 客户端开火请求，由服务端裁决射速、弹药与命中
+        /// </summary>
+        /// <param name="originX">射线起点 X</param>
+        /// <param name="originY">射线起点 Y</param>
+        /// <param name="originZ">射线起点 Z</param>
+        /// <param name="dirX">射线方向 X，服务端归一化</param>
+        /// <param name="dirY">射线方向 Y</param>
+        /// <param name="dirZ">射线方向 Z</param>
+        /// <param name="clientTick">客户端开火序号，仅用于日志</param>
+        public static async FTask<G2C_FireResponse> C2G_FireRequest(this Session session, float originX, float originY, float originZ, float dirX, float dirY, float dirZ, uint clientTick)
+        {
+            var request = global::Fantasy.C2G_FireRequest.Create();
+            request.OriginX = originX;
+            request.OriginY = originY;
+            request.OriginZ = originZ;
+            request.DirX = dirX;
+            request.DirY = dirY;
+            request.DirZ = dirZ;
+            request.ClientTick = clientTick;
+            return (G2C_FireResponse)await session.Call(request);
+        }
+
+        /// <summary>
+        /// 发送一个已经准备好的 C2G_FireRequest，返回它的响应。
+        /// </summary>
+        public static async FTask<G2C_FireResponse> C2G_FireRequest(this Session session, global::Fantasy.C2G_FireRequest request)
+        {
+            return (G2C_FireResponse)await session.Call(request);
+        }
+
+        /// <summary>
         /// 客户端登录请求，开发期只校验账号密码非空
         /// </summary>
         /// <param name="account">账号</param>

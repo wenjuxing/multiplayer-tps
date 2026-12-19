@@ -5,9 +5,13 @@ namespace Fantasy
     public static partial class OuterOpcode
     {
 
+        public const uint C2G_FireRequest = 16787218;
+
         public const uint C2G_LoginRequest = 16787217;
 
         public const uint C2G_PlayerInput = 8398609;
+
+        public const uint G2C_FireResponse = 25175826;
 
         public const uint G2C_LoginResponse = 25175825;
 

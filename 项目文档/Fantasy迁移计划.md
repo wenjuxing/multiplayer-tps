@@ -45,7 +45,7 @@
 | T07 | P2 | 关卡碰撞数据导出与服务端加载 | T03, T06 | [x] |
 | T08 | P2 | 服务端移动 + 客户端输入/预测（单玩家） | T07 | [x] |
 | T09 | P2 | 远端玩家插值与双客户端验证 | T08 | [x] |
-| T10 | P3 | 服务端射击校验、伤害与死亡 | T08 | [ ] |
+| T10 | P3 | 服务端射击校验、伤害与死亡 | T08 | [x] |
 | T11 | P3 | 客户端开火表现与命中反馈 | T10 | [ ] |
 | T12 | P3 | 角色外观与武器数值迁移 | T06, T10 | [ ] |
 | T13 | P4 | 账号登录迁移（MySQL） | T06 | [ ] |
@@ -626,12 +626,12 @@ try {
 
 **步骤：**
 
-- [ ] 服务端校验：玩家存活、距上次开火 ≥ 0.15 s、弹药 > 0；非法请求返回错误码且不扣弹药。
-- [ ] 命中检测：射线先与 `CollisionWorld` 的静态 AABB/OBB 求最近交点，再与玩家胶囊（半径 0.4、身高 1.8）求交；取最近者。
-- [ ] 命中玩家扣 25 血，血量 ≤ 0 置 `Alive=false`，3 秒后在出生点复活（满血）。
-- [ ] 快照写入 `Health`、`Alive`；死亡玩家不参与命中。
-- [ ] 客户端左键发送 `C2G_FireRequest`，用 `IRequest` 等待响应并打印命中结果；先不做特效。
-- [ ] 服务端日志记录每次开火的合法性、命中对象和剩余血量。
+- [x] 服务端校验：玩家存活、距上次开火 ≥ 0.15 s、弹药 > 0；非法请求返回错误码且不扣弹药。
+- [x] 命中检测：射线先与 `CollisionWorld` 的静态 AABB/OBB 求最近交点，再与玩家胶囊（半径 0.4、身高 1.8）求交；取最近者。
+- [x] 命中玩家扣 25 血，血量 ≤ 0 置 `Alive=false`，3 秒后在出生点复活（满血）。
+- [x] 快照写入 `Health`、`Alive`；死亡玩家不参与命中。
+- [x] 客户端左键发送 `C2G_FireRequest`，用 `IRequest` 等待响应并打印命中结果；先不做特效。
+- [x] 服务端日志记录每次开火的合法性、命中对象和剩余血量。
 
 **验证：**
 - 2 个客户端对射：4 发命中击杀，3 秒后复活；血量在双方快照一致。
@@ -641,6 +641,8 @@ try {
 **提交：** `feat(combat): 服务端裁决射击、伤害与复活`
 
 **完成标准：** 伤害只由服务端结算，客户端无法通过改本地状态影响结果。
+
+**执行记录（2026-12-19）：** 协议 `Gameplay.proto` 为 `PlayerSnapshot` 增加 `Alive = 11`，新增 `C2G_FireRequest`（`IRequest,G2C_FireResponse`）与 `G2C_FireResponse`（`IResponse`，`ErrorCode` 由导出器生成），重新导出后 `Outer.Cache` 为 6 条消息（`C2G_FireRequest=16787218`、`G2C_FireResponse=25175826`）。共享 `CollisionWorld` 新增静态场景射线求交 `Raycast`（OBB slab 与静态胶囊）与可复用的 `RaycastCapsule`。服务端新增 `Combat/WeaponState.cs`（射程 100 m、伤害 25、间隔 0.15 s、弹匣 30、换弹 2 s，弹匣打空后自动换弹 2 秒；错误码 2000 未登录/模拟不可用、2001 死亡、2002 冷却、2003 弹药不足/换弹中、2004 射线参数非法）、`Combat/HitDetection.cs`、`Handlers/C2G_FireRequestHandler.cs`；`PlayerState` 增加武器状态与复活时间戳；`WorldSimulation` 增加 `HandleFire`（存活、参数、射速、弹药校验，命中玩家扣 25 血，血量归零置 `Alive=false` 并 3 秒后于出生位满血复活并重置武器，死亡玩家跳过移动与命中；快照写入全部在线玩家的 `Health`/`Alive`；每次开火输出 `[Combat]` 合法性、命中对象与剩余血量日志）。客户端新增 `Net/CombatInput.cs`，左键以胶囊中心上方 0.5 m 为起点沿水平朝向前方发送 `C2G_FireRequest` 并异步等待响应，打印命中玩家/场景/未命中或错误码；`SnapshotBuffer` 复制 `Alive`；`FantasyBootstrap` 创建与清理 `CombatInput`。验证：协议导出退出码 0；`dotnet build Server/FPSGame.Server.sln` 0 警告 0 错误；服务端启动日志含 `Level TestScene loaded: boxes=1 capsules=0 spawn=(0,1,0)`、`[World] simulation started`、`Startup Complete SceneCount:1` 并正常退出；Unity 编辑器占用工程期间使用 Unity 生成引用做客户端离线编译校验 0 警告 0 错误；用户确认双客户端手工验收通过（对射击杀、复活、射速与死亡拒绝、未命中）。已知限制：当前 `TestScene` 仅导出地面盒体且客户端无视角控制，`Hit=2` 场景命中分支需后续关卡加入墙体或 T11 接入瞄准后再验收。未修改 `TestScene` 与 Mirror 业务代码，未新增自动化测试。提交：`feat(combat): 服务端裁决射击、伤害与复活`。
 
 ---
 

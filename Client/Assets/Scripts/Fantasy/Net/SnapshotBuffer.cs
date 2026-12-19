@@ -28,6 +28,9 @@ namespace FPSGame.Client
         // 动画状态编号。
         public uint AnimState;
 
+        // 玩家是否存活。
+        public bool Alive;
+
         // 世界速度 X。
         public float VX;
 
@@ -97,6 +100,7 @@ namespace FPSGame.Client
                     Yaw = source.Yaw,
                     Health = source.Health,
                     AnimState = source.AnimState,
+                    Alive = source.Alive,
                     VX = source.VX,
                     VY = source.VY,
                     VZ = source.VZ
@@ -187,6 +191,7 @@ namespace FPSGame.Client
                     Yaw = NormalizeAngle(olderPlayer.Yaw + yawDelta * alpha),
                     Health = newerPlayer.Health,
                     AnimState = newerPlayer.AnimState,
+                    Alive = newerPlayer.Alive,
                     VX = newerPlayer.VX,
                     VY = newerPlayer.VY,
                     VZ = newerPlayer.VZ

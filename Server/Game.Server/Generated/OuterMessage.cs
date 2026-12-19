@@ -185,6 +185,7 @@ namespace Fantasy
             VX = default;
             VY = default;
             VZ = default;
+            Alive = default;
             ObjectPool<PlayerSnapshot>.Return(this);
         }
 
@@ -247,6 +248,178 @@ namespace Fantasy
         /// </summary>
         [ProtoMember(10)]
         public float VZ { get; set; }
+
+        /// <summary>
+        /// 是否存活
+        /// </summary>
+        [ProtoMember(11)]
+        public bool Alive { get; set; }
+    }
+
+    /// <summary>
+    /// 客户端开火请求，由服务端裁决射速、弹药与命中
+    /// </summary>
+    [ProtoContract]
+    [NetworkProtocol("Game")]
+    public sealed partial class C2G_FireRequest : IRequest
+    {
+        [ProtoIgnore]
+        public bool IsRented { get; set; }
+
+        [ProtoIgnore]
+        public bool AutoReturn { get; private set; } = true;
+
+        [ProtoIgnore]
+        public G2C_FireResponse ResponseType { get; set; }
+
+        public static C2G_FireRequest Create(bool autoReturn = true)
+        {
+            var message = ObjectPool<C2G_FireRequest>.Rent();
+            message.AutoReturn = autoReturn;
+            return message;
+        }
+
+        public uint OpCode()
+        {
+            return OuterOpcode.C2G_FireRequest;
+        }
+
+        public void Dispose()
+        {
+            if (!IsRented)
+            {
+                return;
+            }
+
+            ResponseType = default;
+            OriginX = default;
+            OriginY = default;
+            OriginZ = default;
+            DirX = default;
+            DirY = default;
+            DirZ = default;
+            ClientTick = default;
+            AutoReturn = true;
+            ObjectPool<C2G_FireRequest>.Return(this);
+        }
+
+        /// <summary>
+        /// 射线起点 X
+        /// </summary>
+        [ProtoMember(1)]
+        public float OriginX { get; set; }
+
+        /// <summary>
+        /// 射线起点 Y
+        /// </summary>
+        [ProtoMember(2)]
+        public float OriginY { get; set; }
+
+        /// <summary>
+        /// 射线起点 Z
+        /// </summary>
+        [ProtoMember(3)]
+        public float OriginZ { get; set; }
+
+        /// <summary>
+        /// 射线方向 X，服务端归一化
+        /// </summary>
+        [ProtoMember(4)]
+        public float DirX { get; set; }
+
+        /// <summary>
+        /// 射线方向 Y
+        /// </summary>
+        [ProtoMember(5)]
+        public float DirY { get; set; }
+
+        /// <summary>
+        /// 射线方向 Z
+        /// </summary>
+        [ProtoMember(6)]
+        public float DirZ { get; set; }
+
+        /// <summary>
+        /// 客户端开火序号，仅用于日志
+        /// </summary>
+        [ProtoMember(7)]
+        public uint ClientTick { get; set; }
+    }
+
+    /// <summary>
+    /// 开火结果，命中类型与命中点由服务端计算
+    /// </summary>
+    [ProtoContract]
+    [NetworkProtocol("Game")]
+    public sealed partial class G2C_FireResponse : IResponse
+    {
+        [ProtoIgnore]
+        public bool IsRented { get; set; }
+
+        [ProtoIgnore]
+        public bool AutoReturn { get; private set; } = true;
+
+        public static G2C_FireResponse Create(bool autoReturn = true)
+        {
+            var message = ObjectPool<G2C_FireResponse>.Rent();
+            message.AutoReturn = autoReturn;
+            return message;
+        }
+
+        public uint OpCode()
+        {
+            return OuterOpcode.G2C_FireResponse;
+        }
+
+        public void Dispose()
+        {
+            if (!IsRented)
+            {
+                return;
+            }
+
+            ErrorCode = 0;
+            Hit = default;
+            TargetId = default;
+            HitX = default;
+            HitY = default;
+            HitZ = default;
+            AutoReturn = true;
+            ObjectPool<G2C_FireResponse>.Return(this);
+        }
+
+        [ProtoMember(6)]
+        public uint ErrorCode { get; set; }
+
+        /// <summary>
+        /// 0 未命中，1 命中玩家，2 命中场景
+        /// </summary>
+        [ProtoMember(1)]
+        public uint Hit { get; set; }
+
+        /// <summary>
+        /// 命中玩家编号，未命中玩家时为 0
+        /// </summary>
+        [ProtoMember(2)]
+        public long TargetId { get; set; }
+
+        /// <summary>
+        /// 命中点 X
+        /// </summary>
+        [ProtoMember(3)]
+        public float HitX { get; set; }
+
+        /// <summary>
+        /// 命中点 Y
+        /// </summary>
+        [ProtoMember(4)]
+        public float HitY { get; set; }
+
+        /// <summary>
+        /// 命中点 Z
+        /// </summary>
+        [ProtoMember(5)]
+        public float HitZ { get; set; }
     }
 
     /// <summary>

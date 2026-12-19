@@ -153,6 +153,190 @@ namespace FPSGame.Shared.Simulation
             return Overlaps(position - Vec3.Up * probeDistance, radius, height);
         }
 
+        // 用单位方向射线查找最近静态碰撞交点，命中距离不超过 maxDistance 时返回 true。
+        public bool Raycast(Vec3 origin, Vec3 direction, float maxDistance, out float distance)
+        {
+            var best = maxDistance;
+            var hit = false;
+
+            // 依次与静态盒体求交，只保留更近的交点。
+            for (var index = 0; index < boxes.Count; index++)
+            {
+                if (RaycastBox(origin, direction, boxes[index], best, out var boxDistance) &&
+                    (!hit || boxDistance < best))
+                {
+                    best = boxDistance;
+                    hit = true;
+                }
+            }
+
+            // 依次与静态胶囊求交，只保留更近的交点。
+            for (var index = 0; index < capsules.Count; index++)
+            {
+                var capsule = capsules[index];
+                if (RaycastCapsule(origin, direction, capsule.Start, capsule.End, capsule.Radius, best, out var capsuleDistance) &&
+                    (!hit || capsuleDistance < best))
+                {
+                    best = capsuleDistance;
+                    hit = true;
+                }
+            }
+
+            distance = best;
+            return hit;
+        }
+
+        // 用单位方向射线检测线段胶囊，返回交点距离不大于 maxDistance 的最近解。
+        public static bool RaycastCapsule(Vec3 origin, Vec3 direction, Vec3 start, Vec3 end, float radius, float maxDistance, out float distance)
+        {
+            distance = 0f;
+            if (maxDistance < 0f)
+            {
+                return false;
+            }
+
+            // 起点已在胶囊内时最近交点距离为 0。
+            if (DistanceSquaredPointToSegment(origin, start, end) <= radius * radius)
+            {
+                return true;
+            }
+
+            var axis = end - start;
+            var axisLengthSquared = axis.LengthSquared;
+            var originOffset = origin - start;
+            var axisDotDirection = Vec3.Dot(axis, direction);
+            var axisDotOrigin = Vec3.Dot(axis, originOffset);
+            var directionDotOrigin = Vec3.Dot(direction, originOffset);
+            var originLengthSquared = originOffset.LengthSquared;
+
+            var best = maxDistance;
+            var hit = false;
+
+            // 求射线与无限长圆柱侧面的交点，射线平行于胶囊轴时退化跳过。
+            var a = axisLengthSquared - axisDotDirection * axisDotDirection;
+            var b = axisLengthSquared * directionDotOrigin - axisDotOrigin * axisDotDirection;
+            var c = axisLengthSquared * originLengthSquared - axisDotOrigin * axisDotOrigin - radius * radius * axisLengthSquared;
+            var discriminant = b * b - a * c;
+            if (a > 1e-8f && discriminant >= 0f)
+            {
+                var t = (-b - MathF.Sqrt(discriminant)) / a;
+                var axisPosition = axisDotOrigin + t * axisDotDirection;
+                if (t >= 0f && t <= best && axisPosition >= 0f && axisPosition <= axisLengthSquared)
+                {
+                    best = t;
+                    hit = true;
+                }
+            }
+
+            // 再与两端球体求交，取更近的合法交点。
+            if (RaycastSphere(origin, direction, start, radius, out var startDistance) && startDistance <= best)
+            {
+                best = startDistance;
+                hit = true;
+            }
+
+            if (RaycastSphere(origin, direction, end, radius, out var endDistance) && endDistance <= best)
+            {
+                best = endDistance;
+                hit = true;
+            }
+
+            distance = best;
+            return hit;
+        }
+
+        // 对旋转盒体在局部空间做 slab 求交，命中时输出进入距离。
+        private static bool RaycastBox(Vec3 origin, Vec3 direction, BoxCollider box, float maxDistance, out float distance)
+        {
+            distance = 0f;
+            var localOrigin = box.InverseTransformPoint(origin);
+            var localDirection = box.InverseTransformDirection(direction);
+            var halfExtents = box.HalfExtents;
+
+            var tMin = 0f;
+            var tMax = maxDistance;
+            if (!ClipSlab(localOrigin.X, localDirection.X, halfExtents.X, ref tMin, ref tMax) ||
+                !ClipSlab(localOrigin.Y, localDirection.Y, halfExtents.Y, ref tMin, ref tMax) ||
+                !ClipSlab(localOrigin.Z, localDirection.Z, halfExtents.Z, ref tMin, ref tMax))
+            {
+                return false;
+            }
+
+            distance = tMin;
+            return true;
+        }
+
+        // 用单个轴上的 slab 区间收缩射线参数范围，区间为空时返回 false。
+        private static bool ClipSlab(float origin, float direction, float halfExtent, ref float tMin, ref float tMax)
+        {
+            // 射线平行于该轴时，起点必须落在盒体范围内。
+            if (MathF.Abs(direction) < 1e-8f)
+            {
+                return MathF.Abs(origin) <= halfExtent;
+            }
+
+            var inverse = 1f / direction;
+            var t1 = (-halfExtent - origin) * inverse;
+            var t2 = (halfExtent - origin) * inverse;
+            if (t1 > t2)
+            {
+                var swap = t1;
+                t1 = t2;
+                t2 = swap;
+            }
+
+            if (t1 > tMin)
+            {
+                tMin = t1;
+            }
+
+            if (t2 < tMax)
+            {
+                tMax = t2;
+            }
+
+            return tMin <= tMax;
+        }
+
+        // 求射线与球体的最近正向交点距离，起点在球外时只有较小根有效。
+        private static bool RaycastSphere(Vec3 origin, Vec3 direction, Vec3 center, float radius, out float distance)
+        {
+            var offset = origin - center;
+            var b = Vec3.Dot(offset, direction);
+            var c = offset.LengthSquared - radius * radius;
+            var discriminant = b * b - c;
+            if (discriminant < 0f)
+            {
+                distance = 0f;
+                return false;
+            }
+
+            var t = -b - MathF.Sqrt(discriminant);
+            if (t < 0f)
+            {
+                distance = 0f;
+                return false;
+            }
+
+            distance = t;
+            return true;
+        }
+
+        // 计算点到线段的最短距离平方。
+        private static float DistanceSquaredPointToSegment(Vec3 point, Vec3 start, Vec3 end)
+        {
+            var segment = end - start;
+            var lengthSquared = segment.LengthSquared;
+            if (lengthSquared <= 1e-12f)
+            {
+                return (point - start).LengthSquared;
+            }
+
+            var t = Math.Clamp(Vec3.Dot(point - start, segment) / lengthSquared, 0f, 1f);
+            var closest = start + segment * t;
+            return (point - closest).LengthSquared;
+        }
+
         // 把胶囊从 position 沿 delta 移动并推出静态碰撞，返回修正后的位置。
         public Vec3 Resolve(Vec3 position, Vec3 delta, float radius, float height)
         {
@@ -465,6 +649,12 @@ namespace FPSGame.Shared.Simulation
             {
                 var offset = worldPoint - center;
                 return new Vec3(Vec3.Dot(offset, axisX), Vec3.Dot(offset, axisY), Vec3.Dot(offset, axisZ));
+            }
+
+            // 把世界空间方向转换到盒体局部空间，不包含平移。
+            public Vec3 InverseTransformDirection(Vec3 worldDirection)
+            {
+                return new Vec3(Vec3.Dot(worldDirection, axisX), Vec3.Dot(worldDirection, axisY), Vec3.Dot(worldDirection, axisZ));
             }
 
             // 把盒体局部坐标点转换到世界空间。

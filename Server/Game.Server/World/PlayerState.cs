@@ -1,9 +1,10 @@
 // 保存单个玩家在服务端权威模拟中的状态。
+using FPSGame.Server.Combat;
 using FPSGame.Shared.Simulation;
 
 namespace FPSGame.Server.World
 {
-    // 服务端维护的玩家状态，供移动模拟、快照广播与后续战斗任务使用。
+    // 服务端维护的玩家状态，供移动模拟、快照广播与战斗结算使用。
     public sealed class PlayerState
     {
         // 服务端分配的玩家编号。
@@ -30,7 +31,13 @@ namespace FPSGame.Server.World
         // 服务端最后应用的输入序号。
         public uint LastAckInput;
 
-        // 玩家是否存活，死亡玩家不进入快照。
+        // 玩家是否存活，死亡玩家不参与命中。
         public bool Alive;
+
+        // 死亡后的复活时间戳，使用服务端单调时钟，存活时为 0。
+        public double RespawnAtSeconds;
+
+        // 当前武器状态，保存弹药、射速冷却与换弹。
+        public readonly WeaponState Weapon = new WeaponState();
     }
 }

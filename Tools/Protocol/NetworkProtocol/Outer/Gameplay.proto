@@ -32,4 +32,27 @@ message PlayerSnapshot
     float VX = 8;         /// 世界速度 X
     float VY = 9;         /// 世界速度 Y
     float VZ = 10;        /// 世界速度 Z
+    bool Alive = 11;      /// 是否存活
+}
+
+/// 客户端开火请求，由服务端裁决射速、弹药与命中
+message C2G_FireRequest // IRequest,G2C_FireResponse
+{
+    float OriginX = 1;     /// 射线起点 X
+    float OriginY = 2;     /// 射线起点 Y
+    float OriginZ = 3;     /// 射线起点 Z
+    float DirX = 4;        /// 射线方向 X，服务端归一化
+    float DirY = 5;        /// 射线方向 Y
+    float DirZ = 6;        /// 射线方向 Z
+    uint32 ClientTick = 7; /// 客户端开火序号，仅用于日志
+}
+
+/// 开火结果，命中类型与命中点由服务端计算
+message G2C_FireResponse // IResponse
+{
+    uint32 Hit = 1;       /// 0 未命中，1 命中玩家，2 命中场景
+    int64 TargetId = 2;   /// 命中玩家编号，未命中玩家时为 0
+    float HitX = 3;       /// 命中点 X
+    float HitY = 4;       /// 命中点 Y
+    float HitZ = 5;       /// 命中点 Z
 }
