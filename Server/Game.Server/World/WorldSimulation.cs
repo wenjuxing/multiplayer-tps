@@ -6,6 +6,7 @@ using Fantasy;
 using Fantasy.Network;
 using FPSGame.Server.Combat;
 using FPSGame.Shared;
+using FPSGame.Shared.Config;
 using FPSGame.Shared.Simulation;
 
 namespace FPSGame.Server.World
@@ -18,9 +19,6 @@ namespace FPSGame.Server.World
 
         // 在线玩家位置日志的输出间隔。
         private const double PositionIntervalSeconds = 2.0;
-
-        // 新玩家初始血量。
-        private const float InitialHealth = 100f;
 
         // 玩家死亡后到复活的等待时间，单位为秒。
         private const double RespawnDelaySeconds = 3.0;
@@ -98,7 +96,7 @@ namespace FPSGame.Server.World
         public uint ServerTick => serverTick;
 
         // 登录后把玩家加入模拟，重复调用不重置已有状态。
-        public void AddPlayer(long playerId, Session session)
+        public void AddPlayer(long playerId, Session session, HeroConfig hero)
         {
             if (playerId <= 0 || session == null)
             {
@@ -115,11 +113,12 @@ namespace FPSGame.Server.World
             var state = new PlayerState
             {
                 PlayerId = playerId,
+                HeroId = hero.HeroId,
                 Position = SelectSpawnPosition(),
                 Velocity = Vec3.Zero,
                 Yaw = 0f,
                 Pitch = 0f,
-                Health = InitialHealth,
+                Health = hero.MaxHealth,
                 AnimState = 0u,
                 LastAckInput = 0u,
                 Alive = true,
@@ -230,7 +229,7 @@ namespace FPSGame.Server.World
 
             // 用共享碰撞世界与玩家胶囊求最近命中，并填写响应。
             var origin = new Vec3(request.OriginX, request.OriginY, request.OriginZ);
-            var hit = HitDetection.Cast(origin, direction, WeaponState.Range, world, players.Values, playerId);
+            var hit = HitDetection.Cast(origin, direction, WeaponConfig.Default.Range, world, players.Values, playerId);
             response.Hit = hit.Hit;
             response.TargetId = hit.TargetId;
             response.HitX = hit.Point.X;
@@ -240,7 +239,7 @@ namespace FPSGame.Server.World
             // 命中存活玩家时扣血，血量归零后置死亡并安排 3 秒后复活。
             if (hit.Hit == 1u && players.TryGetValue(hit.TargetId, out var target))
             {
-                target.Health = MathF.Max(0f, target.Health - WeaponState.Damage);
+                target.Health = MathF.Max(0f, target.Health - WeaponConfig.Default.Damage);
                 if (target.Health <= 0f)
                 {
                     target.Health = 0f;
@@ -248,12 +247,12 @@ namespace FPSGame.Server.World
                     target.Velocity = Vec3.Zero;
                     target.RespawnAtSeconds = now + RespawnDelaySeconds;
                     Log.Info($"[Combat] fire player={playerId} accepted clientTick={request.ClientTick} ammo={shooter.Weapon.Ammo} " +
-                             $"hit=player target={target.PlayerId} damage={WeaponState.Damage:0.#} health={target.Health:0.#} killed=true");
+                             $"hit=player target={target.PlayerId} damage={WeaponConfig.Default.Damage:0.#} health={target.Health:0.#} killed=true");
                 }
                 else
                 {
                     Log.Info($"[Combat] fire player={playerId} accepted clientTick={request.ClientTick} ammo={shooter.Weapon.Ammo} " +
-                             $"hit=player target={target.PlayerId} damage={WeaponState.Damage:0.#} health={target.Health:0.#} killed=false");
+                             $"hit=player target={target.PlayerId} damage={WeaponConfig.Default.Damage:0.#} health={target.Health:0.#} killed=false");
                 }
             }
             else if (hit.Hit == 2u)
@@ -270,9 +269,17 @@ namespace FPSGame.Server.World
         // 在出生位满血复活死亡玩家，并重置速度与武器状态。
         private void Respawn(PlayerState state)
         {
+            // 按玩家英雄编号读取共享血量上限，配置缺失时记录错误且不再重复尝试。
+            if (!HeroConfig.TryGet(state.HeroId, out var hero))
+            {
+                Log.Error($"[Combat] respawn failed player={state.PlayerId} reason=unknown-hero heroId={state.HeroId}");
+                state.RespawnAtSeconds = double.PositiveInfinity;
+                return;
+            }
+
             state.Position = SelectSpawnPosition(state.PlayerId);
             state.Velocity = Vec3.Zero;
-            state.Health = InitialHealth;
+            state.Health = hero.MaxHealth;
             state.Alive = true;
             state.RespawnAtSeconds = 0.0;
             state.Weapon.Reset();

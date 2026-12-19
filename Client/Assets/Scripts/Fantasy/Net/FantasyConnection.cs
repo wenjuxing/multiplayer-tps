@@ -19,6 +19,9 @@ namespace FPSGame.Client
         // 服务端分配的玩家编号
         public long PlayerId { get; private set; }
 
+        // 服务端分配的英雄编号，用于查找本地角色外观
+        public uint HeroId { get; private set; }
+
         // 最近连接收到的快照历史，登录成功后创建，断线或释放时清空
         public SnapshotBuffer Snapshots { get; private set; }
 
@@ -54,7 +57,8 @@ namespace FPSGame.Client
             }
 
             PlayerId = response.PlayerId;
-            Debug.Log($"[Login] success playerId={PlayerId}");
+            HeroId = response.HeroId;
+            Debug.Log($"[Login] success playerId={PlayerId} heroId={HeroId}");
 
             // 登录成功后开始接收服务端推送的快照
             Snapshots = new SnapshotBuffer();
@@ -86,6 +90,7 @@ namespace FPSGame.Client
                 // Session 释放时会自动清空监听，这里只清理本地引用
                 Session = null;
                 PlayerId = 0;
+                HeroId = 0;
                 if (Snapshots != null)
                 {
                     Snapshots.Clear();
@@ -114,6 +119,7 @@ namespace FPSGame.Client
             Session.Dispose();
             Session = null;
             PlayerId = 0;
+            HeroId = 0;
         }
     }
 }

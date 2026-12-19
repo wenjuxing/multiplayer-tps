@@ -10,6 +10,9 @@ namespace FPSGame.Server.World
         // 服务端分配的玩家编号。
         public long PlayerId;
 
+        // 玩家使用的英雄编号，登录时来自 HeroConfig。
+        public uint HeroId;
+
         // 玩家胶囊中心的世界位置。
         public Vec3 Position;
 

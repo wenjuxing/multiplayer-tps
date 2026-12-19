@@ -478,7 +478,7 @@ namespace Fantasy
     }
 
     /// <summary>
-    /// 登录结果，PlayerId 由服务端分配
+    /// 登录结果，PlayerId 由服务端分配，HeroId 表示服务端选择的英雄编号
     /// </summary>
     [ProtoContract]
     [NetworkProtocol("Game")]
@@ -511,11 +511,12 @@ namespace Fantasy
 
             ErrorCode = 0;
             PlayerId = default;
+            HeroId = default;
             AutoReturn = true;
             ObjectPool<G2C_LoginResponse>.Return(this);
         }
 
-        [ProtoMember(2)]
+        [ProtoMember(3)]
         public uint ErrorCode { get; set; }
 
         /// <summary>
@@ -523,6 +524,12 @@ namespace Fantasy
         /// </summary>
         [ProtoMember(1)]
         public long PlayerId { get; set; }
+
+        /// <summary>
+        /// 英雄编号
+        /// </summary>
+        [ProtoMember(2)]
+        public uint HeroId { get; set; }
     }
 
 }

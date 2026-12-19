@@ -1,26 +1,12 @@
-// 记录单个玩家武器的弹药、射速冷却与换弹状态，v1 使用服务端固定数值。
+// 记录单个玩家武器的弹药、射速冷却与换弹状态，武器数值读取共享配置。
 using System;
+using FPSGame.Shared.Config;
 
 namespace FPSGame.Server.Combat
 {
-    // 服务端武器状态，所有参数在 T10 固定，T12 改为读取共享配置。
+    // 服务端武器状态，数值来自 WeaponConfig，错误码保留在服务端。
     public sealed class WeaponState
     {
-        // 射程，单位为米。
-        public const float Range = 100f;
-
-        // 单发对玩家造成的伤害。
-        public const float Damage = 25f;
-
-        // 两次开火之间的最短间隔，单位为秒。
-        public const float FireInterval = 0.15f;
-
-        // 弹匣容量。
-        public const int MagazineSize = 30;
-
-        // 换弹所需时间，单位为秒。
-        public const float ReloadSeconds = 2f;
-
         // 错误码：未登录或世界模拟不可用。
         public const uint ErrorNotLoggedIn = 2000;
 
@@ -36,8 +22,11 @@ namespace FPSGame.Server.Combat
         // 错误码：开火射线参数无效。
         public const uint ErrorInvalidRequest = 2004;
 
+        // 当前武器使用的共享数值配置。
+        private readonly WeaponConfig config;
+
         // 当前弹匣内剩余子弹数。
-        public int Ammo { get; private set; } = MagazineSize;
+        public int Ammo { get; private set; }
 
         // 上次成功开火的服务端时间戳，单位为秒。
         private double lastFireTime = double.NegativeInfinity;
@@ -48,12 +37,24 @@ namespace FPSGame.Server.Combat
         // 当前是否正在换弹。
         public bool IsReloading => reloadCompleteTime > 0.0;
 
+        // 使用共享默认武器配置创建武器状态并装满弹药。
+        public WeaponState() : this(WeaponConfig.Default)
+        {
+        }
+
+        // 使用指定共享武器配置创建武器状态并装满弹药。
+        public WeaponState(WeaponConfig weaponConfig)
+        {
+            config = weaponConfig;
+            Ammo = config.MagazineSize;
+        }
+
         // 按服务端时钟检查换弹是否完成，完成后补满弹匣。
         public void Update(double nowSeconds)
         {
             if (reloadCompleteTime > 0.0 && nowSeconds >= reloadCompleteTime)
             {
-                Ammo = MagazineSize;
+                Ammo = config.MagazineSize;
                 reloadCompleteTime = 0.0;
             }
         }
@@ -64,7 +65,7 @@ namespace FPSGame.Server.Combat
             Update(nowSeconds);
 
             // 冷却未结束时优先返回射速错误，不消耗弹药。
-            if (nowSeconds - lastFireTime < FireInterval)
+            if (nowSeconds - lastFireTime < config.FireInterval)
             {
                 errorCode = ErrorCooldown;
                 return false;
@@ -83,7 +84,7 @@ namespace FPSGame.Server.Combat
             // 打空弹匣后自动开始换弹。
             if (Ammo == 0)
             {
-                reloadCompleteTime = nowSeconds + ReloadSeconds;
+                reloadCompleteTime = nowSeconds + config.ReloadSeconds;
             }
 
             errorCode = 0;
@@ -93,7 +94,7 @@ namespace FPSGame.Server.Combat
         // 复活时重置弹药、冷却与换弹状态。
         public void Reset()
         {
-            Ammo = MagazineSize;
+            Ammo = config.MagazineSize;
             lastFireTime = double.NegativeInfinity;
             reloadCompleteTime = 0.0;
         }

@@ -110,11 +110,11 @@ namespace FPSGame.Client
         }
 
         // 立即播放枪口火光与枪声，用于本地开火的预测反馈。
-        public void PlayMuzzle(Vec3 origin, Vec3 direction)
+        public void PlayMuzzle(Vector3 origin, Vector3 direction)
         {
-            // 沿开火方向绘制一段短亮线表示枪口火光，起点与请求射线一致。
-            var start = ToVector3(origin);
-            var forward = ToVector3(direction);
+            // 沿开火方向绘制一段短亮线表示枪口火光，起点取角色武器枪口位置。
+            var start = origin;
+            var forward = direction;
             if (forward.sqrMagnitude > 0f)
             {
                 forward.Normalize();
@@ -124,10 +124,10 @@ namespace FPSGame.Client
             PlayClip(shotClip, ShotVolume);
         }
 
-        // 从开火起点到服务端返回的命中点绘制弹道线。
-        public void PlayTracer(Vec3 origin, Vec3 end)
+        // 从开火枪口位置到服务端返回的命中点绘制弹道线。
+        public void PlayTracer(Vector3 origin, Vector3 end)
         {
-            AddLine(ToVector3(origin), ToVector3(end), TracerColor, TracerWidth, TracerSeconds);
+            AddLine(origin, end, TracerColor, TracerWidth, TracerSeconds);
         }
 
         // 在命中点播放命中特效与命中音，玩家命中与场景命中使用不同颜色和音高。

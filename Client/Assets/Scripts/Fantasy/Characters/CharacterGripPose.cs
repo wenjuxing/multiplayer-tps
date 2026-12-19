@@ -2,7 +2,7 @@
 using UnityEngine;
 using UnityEngine.Animations.Rigging;
 
-internal sealed class CharacterGripPose {
+public sealed class CharacterGripPose {
     private TwoBoneIKConstraint constraint;
     private Transform target;
     private Transform idleWalkPose;
@@ -11,7 +11,7 @@ internal sealed class CharacterGripPose {
     private float runPoseBlend;
 
     // 绑定武器提供的持枪姿势并重置混合状态。
-    internal void Bind(TwoBoneIKConstraint constraint, Transform target, Transform idleWalkPose, Transform runPose) {
+    public void Bind(TwoBoneIKConstraint constraint, Transform target, Transform idleWalkPose, Transform runPose) {
         this.constraint = constraint;
         this.target = target;
         this.idleWalkPose = idleWalkPose;
@@ -27,7 +27,7 @@ internal sealed class CharacterGripPose {
     }
 
     // 更新约束权重及站立与奔跑之间的插值姿势。
-    internal void Tick(bool running, float weightBlendTime, float poseBlendTime) {
+    public void Tick(bool running, float weightBlendTime, float poseBlendTime) {
         // 逐步启用左手约束。
         if (constraint != null) {
             float weightBlendSpeed = 1f / Mathf.Max(weightBlendTime, 0.001f);

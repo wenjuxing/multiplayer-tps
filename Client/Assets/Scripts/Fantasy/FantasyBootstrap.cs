@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Fantasy;
+using FPSGame.Shared.Config;
 using FPSGame.Shared.Level;
 using FPSGame.Shared.Simulation;
 using UnityEngine;
@@ -49,11 +50,11 @@ namespace FPSGame.Client
         // 本地血量与死亡倒计时 HUD
         private HealthHUD healthHUD;
 
-        // 简单胶囊本地玩家对象
-        private GameObject localPlayer;
+        // 角色外观资源加载器，会话期间持有角色、武器与动画包
+        private HeroAssetLoader heroAssets;
 
-        // 本地胶囊使用的运行时材质，清理时释放
-        private Material localPlayerMaterial;
+        // 本地玩家角色外观绑定器，替换原胶囊表现
+        private HeroVisualBinder localHero;
 
         // 跟随本地玩家的主相机
         private Camera followCamera;
@@ -173,54 +174,56 @@ namespace FPSGame.Client
                 return;
             }
 
+            // 读取关卡后先加载角色外观资源，失败时保持连接但不初始化角色与预测
+            heroAssets = new HeroAssetLoader();
+            if (!heroAssets.Load())
+            {
+                heroAssets.Dispose();
+                heroAssets = null;
+                return;
+            }
+
             predictedPlayer = new PredictedPlayer(collision);
             predictedPlayer.SetPlayerId(connection.PlayerId);
             shotEffects = new ShotEffects();
             hitMarkerUI = new HitMarkerUI();
             healthHUD = new HealthHUD();
 
-            // 开火输入复用同一套特效与命中标记对象，保证响应能立即驱动表现
+            // 按登录返回的英雄编号查找共享配置，未知编号时不创建角色外观
+            if (!HeroConfig.TryGet(connection.HeroId, out var heroConfig))
+            {
+                Debug.LogError($"[Hero] 未找到英雄配置 heroId={connection.HeroId}");
+                CleanupWorld();
+                return;
+            }
+
+            // 用角色与武器外观替换原胶囊表现，装配失败时清理已创建的表现对象
+            localHero = new HeroVisualBinder(heroAssets, heroConfig, "LocalHero",
+                predictedPlayer.Position.X, predictedPlayer.Position.Y, predictedPlayer.Position.Z, predictedPlayer.Yaw);
+            if (!localHero.IsValid)
+            {
+                CleanupWorld();
+                return;
+            }
+
+            // 开火输入复用同一套特效、命中标记与本地角色枪口
             inputSampler = new InputSampler(connection, predictedPlayer);
-            combatInput = new CombatInput(connection, predictedPlayer, shotEffects, hitMarkerUI);
-            entityViewManager = new EntityViewManager();
+            combatInput = new CombatInput(connection, predictedPlayer, shotEffects, hitMarkerUI, localHero);
+            entityViewManager = new EntityViewManager(heroAssets);
             connection.SnapshotReceived += HandleSnapshot;
 
-            // 创建简单胶囊表示本地玩家，缩放对应共享胶囊半径 0.4 与高度 1.8
-            localPlayer = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            localPlayer.name = "LocalPlayer";
-            localPlayer.transform.localScale = new Vector3(
-                PlayerMotor.PlayerRadius * 2f,
-                PlayerMotor.PlayerHeight * 0.5f,
-                PlayerMotor.PlayerRadius * 2f);
-
-            // 移除胶囊自带碰撞体，移动完全由共享模拟计算
-            var primitiveCollider = localPlayer.GetComponent<Collider>();
-            if (primitiveCollider != null)
-            {
-                Destroy(primitiveCollider);
-            }
-
-            // 使用 URP Lit 模板材质显示白色本地胶囊，避免默认材质在 URP 下显示为粉红色
-            var localRenderer = localPlayer.GetComponent<Renderer>();
-            if (localRenderer != null)
-            {
-                localPlayerMaterial = RemotePlayerView.CreateMaterial(Color.white);
-                localRenderer.sharedMaterial = localPlayerMaterial;
-            }
-
-            localPlayer.transform.position = ToVector3(predictedPlayer.Position);
             followCamera = Camera.main;
 
             // 初始化时相机直接放到目标位置，避免开场从场景初始位置缓慢滑入
             cameraVelocity = Vector3.zero;
             if (followCamera != null)
             {
-                followCamera.transform.position = localPlayer.transform.position + CameraOffset;
+                followCamera.transform.position = ToVector3(predictedPlayer.Position) + CameraOffset;
                 followCamera.transform.rotation = Quaternion.Euler(CameraPitchDegrees, 0f, 0f);
             }
 
             UpdatePresentation();
-            Debug.Log($"[World] local player ready playerId={connection.PlayerId} spawn={predictedPlayer.Position} boxes={collision.BoxCount} capsules={collision.CapsuleCount}");
+            Debug.Log($"[World] local player ready playerId={connection.PlayerId} heroId={connection.HeroId} spawn={predictedPlayer.Position} boxes={collision.BoxCount} capsules={collision.CapsuleCount}");
         }
 
         // 收到快照后执行本地预测回滚，并刷新远端玩家实体集合
@@ -244,7 +247,7 @@ namespace FPSGame.Client
             CleanupWorld();
         }
 
-        // 把预测位置与固定朝向同步到胶囊和第三人称跟随相机
+        // 把预测位置、朝向与存活状态同步到本地角色外观和第三人称跟随相机
         private void UpdatePresentation()
         {
             if (predictedPlayer == null)
@@ -252,16 +255,19 @@ namespace FPSGame.Client
                 return;
             }
 
-            var position = ToVector3(predictedPlayer.Position);
-            if (localPlayer != null)
+            var position = predictedPlayer.Position;
+            if (localHero != null)
             {
-                localPlayer.transform.position = position;
+                localHero.SetTransform(position.X, position.Y, position.Z, predictedPlayer.Yaw);
+                localHero.SetAlive(predictedPlayer.IsAlive);
+                localHero.SetLocomotion(predictedPlayer.Velocity, predictedPlayer.Yaw);
+                localHero.Tick(Time.deltaTime);
             }
 
-            // 相机以平滑阻尼跟随胶囊后上方的目标位置，固定俯视角不随鼠标旋转
+            // 相机以平滑阻尼跟随胶囊中心后上方的目标位置，固定俯视角不随鼠标旋转
             if (followCamera != null)
             {
-                var targetPosition = position + CameraOffset;
+                var targetPosition = ToVector3(position) + CameraOffset;
                 followCamera.transform.position = Vector3.SmoothDamp(
                     followCamera.transform.position, targetPosition, ref cameraVelocity, CameraFollowSmoothTime,
                     Mathf.Infinity, Time.deltaTime);
@@ -286,7 +292,7 @@ namespace FPSGame.Client
 
             // 渲染时刻只随最新快照接收时间前进，没有新快照时远端视图自然冻结
             var renderTime = latest.ReceiveTime - InterpolationDelaySeconds;
-            entityViewManager.UpdateViews(snapshots, renderTime);
+            entityViewManager.UpdateViews(snapshots, renderTime, Time.deltaTime);
         }
 
         // 清理特效、界面、本地胶囊、输入采样与远端视图
@@ -316,23 +322,23 @@ namespace FPSGame.Client
                 healthHUD = null;
             }
 
-            // 销毁全部远端胶囊并清空视图表
+            // 先销毁全部远端与本地角色实例，再释放角色资源包
             if (entityViewManager != null)
             {
                 entityViewManager.Clear();
                 entityViewManager = null;
             }
 
-            if (localPlayer != null)
+            if (localHero != null)
             {
-                Destroy(localPlayer);
-                localPlayer = null;
+                localHero.Dispose();
+                localHero = null;
             }
 
-            if (localPlayerMaterial != null)
+            if (heroAssets != null)
             {
-                Destroy(localPlayerMaterial);
-                localPlayerMaterial = null;
+                heroAssets.Dispose();
+                heroAssets = null;
             }
 
             inputSampler = null;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using FPSGame.Shared;
+using FPSGame.Shared.Config;
 using FPSGame.Shared.Simulation;
 
 namespace FPSGame.Client
@@ -47,7 +48,7 @@ namespace FPSGame.Client
         public bool IsAlive { get; private set; } = true;
 
         // 最近一次快照中本地玩家的血量，仅用于表现层显示。
-        public float Health { get; private set; } = 100f;
+        public float Health { get; private set; } = HeroConfig.Default.MaxHealth;
 
         // 是否已收到至少一帧包含本地玩家的快照。
         public bool HasSnapshot { get; private set; }
@@ -143,7 +144,7 @@ namespace FPSGame.Client
             yaw = 0f;
             pitch = 0f;
             IsAlive = true;
-            Health = 100f;
+            Health = HeroConfig.Default.MaxHealth;
             HasSnapshot = false;
         }
 

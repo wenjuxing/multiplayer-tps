@@ -7,8 +7,9 @@ message C2G_LoginRequest // IRequest,G2C_LoginResponse
     string Password = 2;  /// 密码
 }
 
-/// 登录结果，PlayerId 由服务端分配
+/// 登录结果，PlayerId 由服务端分配，HeroId 表示服务端选择的英雄编号
 message G2C_LoginResponse // IResponse
 {
     int64 PlayerId = 1;   /// 玩家编号
+    uint32 HeroId = 2;    /// 英雄编号
 }

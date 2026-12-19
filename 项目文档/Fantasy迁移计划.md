@@ -47,7 +47,7 @@
 | T09 | P2 | 远端玩家插值与双客户端验证 | T08 | [x] |
 | T10 | P3 | 服务端射击校验、伤害与死亡 | T08 | [x] |
 | T11 | P3 | 客户端开火表现与命中反馈 | T10 | [x] |
-| T12 | P3 | 角色外观与武器数值迁移 | T06, T10 | [ ] |
+| T12 | P3 | 角色外观与武器数值迁移 | T06, T10 | [x] |
 | T13 | P4 | 账号登录迁移（MySQL） | T06 | [ ] |
 | T14 | P4 | 敌人与 AI 迁移 | T10, T12 | [ ] |
 | T15 | P4 | Fantasy 主场景完整对局 | T09, T11, T12, T13, T14 | [ ] |
@@ -680,6 +680,8 @@ try {
 
 ## T12 角色外观与武器数值迁移
 
+> **OpenSpec 变更：** `openspec/changes/migrate-hero-visual-and-weapon-config/`
+
 **目标：** 把角色外观与武器数值从旧 Unity 代码迁到 `Shared/` + Fantasy 客户端，服务端使用同一份武器数值。
 
 **改动文件：**
@@ -690,25 +692,27 @@ try {
 - 参考现有：`Client/Assets/Scripts/Shared/Config/WeaponStats.cs`、`Characters/*`、`Enemies/*`
 
 **接口：**
-- `WeaponConfig`：`Damage`、`FireInterval`、`Range`、`MagazineSize`、`ReloadSeconds`，与旧 `WeaponStats` 数值一致。
+- `WeaponConfig`：`Damage`、`FireInterval`、`Range`、`MagazineSize`、`ReloadSeconds`，沿用服务端 T10 数值（25 / 0.15 / 100 / 30 / 2），不采用旧 `WeaponStats` 的 0.2 s / 30 m。
 - `HeroConfig`：`HeroId`、`PrefabAddress`、`MaxHealth`；v1 只用 `1001`。
 
 **步骤：**
 
-- [ ] 把旧武器数值复制到 `Shared/Runtime/Config/WeaponConfig.cs`，字段补中文注释；服务端 `WeaponState` 改为读取共享配置。
-- [ ] 服务端登录响应增加 `HeroId`（先用固定 1001），快照不改结构。
-- [ ] 客户端用 `HeroCatalog` 的 Prefab 替换临时胶囊；骨骼/动画沿用现有 `CharacterFactory` 资源，但通过序列化引用或 Resources 路径装配，不直接依赖 `Assembly-CSharp`。
-- [ ] 本地与远端角色都绑定武器挂点；枪口位置由 `HeroVisualBinder` 提供，供表现层使用。
-- [ ] 保持旧资源路径不变，避免 AssetBundle 重新打包规则变化。
+- [x] 把旧武器数值复制到 `Shared/Runtime/Config/WeaponConfig.cs`，字段补中文注释；服务端 `WeaponState` 改为读取共享配置。
+- [x] 服务端登录响应增加 `HeroId`（先用固定 1001），快照不改结构。
+- [x] 客户端用 `HeroCatalog` 的 Prefab 替换临时胶囊；骨骼/动画沿用现有 `CharacterFactory` 资源，但通过序列化引用或 Resources 路径装配，不直接依赖 `Assembly-CSharp`。
+- [x] 本地与远端角色都绑定武器挂点；枪口位置由 `HeroVisualBinder` 提供，供表现层使用。
+- [x] 保持旧资源路径不变，避免 AssetBundle 重新打包规则变化。
 
 **验证：**
 - 进入游戏显示 1001 角色与武器，不再是胶囊。
-- 服务端伤害/射速与旧 `WeaponStats` 数值一致（对照旧文件核对）。
+- 服务端伤害/射速与共享 `WeaponConfig` 一致（沿用 T10 数值：`Damage=25`、`FireInterval=0.15`、`Range=100`、`MagazineSize=30`、`ReloadSeconds=2`）。
 - 两个客户端看到的角色外观一致，死亡/复活外观正确。
 
 **提交：** `feat(gameplay): 迁移角色外观与武器数值到共享配置`
 
 **完成标准：** 视觉与数值不再依赖旧的 Mirror 脚本，服务端只认 Shared 配置。
+
+**执行记录（2026-12-19）：** 已完成 T12。新增纯 C# `Shared/Runtime/Config/WeaponConfig.cs` 与 `HeroConfig.cs`：武器数值经确认沿用服务端 T10 数值（`Damage=25`、`FireInterval=0.15`、`Range=100`、`MagazineSize=30`、`ReloadSeconds=2`），未采用旧 `WeaponStats` 的 0.2 s / 30 m（旧文件保留给 Mirror 业务到 T16）；`HeroConfig` v1 为 `HeroId=1001`、`PrefabAddress="hero_01"`、`MaxHealth=100`。协议 `Login.proto` 的 `G2C_LoginResponse` 增加 `uint32 HeroId = 2` 并重新导出，两端 `Generated/OuterMessage.cs` 更新，`Outer.Cache` 哈希与 `G2C_LoginResponse=25175825` 保持不变。服务端 `WeaponState`/`WorldSimulation`/`PlayerState`/`C2G_LoginRequestHandler` 改为读取共享配置并按 `HeroId` 查找血量上限，武器错误码 2000–2004 保留；`dotnet build Server/FPSGame.Server.sln` 0 警告 0 错误，服务端启动日志含 `Level TestScene loaded: boxes=1 capsules=0 spawn=(0,1,0)`、`[World] simulation started`、`Process:1 Startup Complete SceneCount:1`，UDP 20000 正常监听，停止后端口释放。客户端按方案 B 新增 `Presentation/HeroAssetLoader.cs`（从 `StreamingAssets/PC` 同步加载 `PC` 清单与 `player_anim`/`weapons`/`heros` 包并会话级释放，不依赖旧资源管理脚本）与 `Presentation/HeroVisualBinder.cs`（装配 `hero_01_prefab` 与 `weapon_01_prefab`、Rig/左手 IK、枪口 `MuzzleVfxPoint ?? FirePoint` 回退与 `PlayerHeight/2` 脚底偏移，驱动走跑/开火动画与死亡显隐）；六个角色脚本及 `.meta` 用 `git mv` 从 `Shared/Characters` 迁到 `Fantasy/Characters` 并保持 GUID，`AnimCompBase.BindShootTrigger` 与 `CharacterGripPose` 改为 public，`FPSGame.Client.Fantasy.asmdef` 增加 `Unity.Animation.Rigging` 引用。`FantasyConnection` 暴露并在断线/释放时清零 `HeroId`，`PredictedPlayer` 血量读取 `HeroConfig.Default.MaxHealth`；`CombatInput`/`ShotEffects` 的枪口火光与弹道起点改用角色武器枪口（`C2G_FireRequest` 射线仍按预测胶囊计算）；`RemotePlayerView`/`EntityViewManager` 改为复用 `HeroVisualBinder` 并移除胶囊与着色材质；`SnapshotBuffer.TrySamplePlayer` 在相邻帧 `Alive` 变化时直接取较新帧，避免死亡到复活跨位置插值。验证：离线 csc 编译 `FPSGame.Shared`、`FPSGame.Client.Fantasy`、`Assembly-CSharp` 均 0 错误；用户在 Unity 中重编译并执行 `Tools > Build AssetBundles`，`heros.manifest` 的 `SerializeReferenceClassIdentifiers` 更新为 `FPSGame.Client.Fantasy::HeroDefinition`；Unity Play 日志出现 `[Login] success playerId=5 heroId=1001`、`[Hero] assets loaded path=.../StreamingAssets\PC bundles=4`、`[World] local player ready playerId=5 heroId=1001 spawn=(0,1,0) boxes=1 capsules=0`，无 `error CS` 与 `[Hero]` 错误，用户确认显示 1001 角色与武器正常。已知限制：快照暂不含 `HeroId`，v1 远端统一显示 1001；双客户端互见、死亡/复活外观与 Windows 包回归保留在 `tasks.md` 的 Manual acceptance 供后续复核。未新增自动化测试。提交：`feat(gameplay): 迁移角色外观与武器数值到共享配置`。
 
 ---
 

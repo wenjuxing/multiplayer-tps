@@ -169,6 +169,13 @@ namespace FPSGame.Client
             // 两帧都包含该玩家时按接收时间比例插值，离散字段取较新一帧。
             if (hasOlder && hasNewer)
             {
+                // 存活状态变化（尤其是死亡到复活）时直接使用较新帧，避免从死亡点滑向出生点。
+                if (olderPlayer.Alive != newerPlayer.Alive)
+                {
+                    sample = newerPlayer;
+                    return true;
+                }
+
                 var duration = newer.ReceiveTime - older.ReceiveTime;
                 var alpha = duration > 0.0 ? (float)((renderTime - older.ReceiveTime) / duration) : 1f;
                 if (alpha < 0f)

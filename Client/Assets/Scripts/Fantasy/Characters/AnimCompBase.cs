@@ -110,7 +110,7 @@ public abstract class AnimCompBase : MonoBehaviour
     }
 
     // 接入网络开火触发器，发送不可用时继续使用本地 Animator。
-    internal void BindShootTrigger(Func<int, bool> sender) {
+    public void BindShootTrigger(Func<int, bool> sender) {
         trySendShootTrigger = sender;
     }
 
