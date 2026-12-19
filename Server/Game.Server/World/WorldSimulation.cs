@@ -38,6 +38,9 @@ namespace FPSGame.Server.World
         // 判定出生位已被占用的最小水平距离，单位为米。
         private const float SpawnSeparation = 1.0f;
 
+        // 每名玩家最多缓存的待消费输入数量，约 2 秒输入量，防止恶意客户端无限堆积。
+        private const int MaxQueuedInputs = 64;
+
         // 共享碰撞世界，用于移动步进与台阶处理。
         private readonly CollisionWorld world;
 
@@ -47,8 +50,8 @@ namespace FPSGame.Server.World
         // 按玩家编号保存的已登录 Session，用于发送快照。
         private readonly Dictionary<long, Session> sessions = new Dictionary<long, Session>();
 
-        // 每个玩家最新且尚未被逻辑 tick 消费的输入。
-        private readonly Dictionary<long, PendingInput> pendingInputs = new Dictionary<long, PendingInput>();
+        // 按玩家编号保存的有序待消费输入队列，每个逻辑 tick 按顺序消费一条。
+        private readonly Dictionary<long, Queue<PendingInput>> pendingInputs = new Dictionary<long, Queue<PendingInput>>();
 
         // 单调递增的服务端逻辑 tick。
         private uint serverTick;
@@ -246,6 +249,7 @@ namespace FPSGame.Server.World
                     target.Alive = false;
                     target.Velocity = Vec3.Zero;
                     target.RespawnAtSeconds = now + RespawnDelaySeconds;
+                    pendingInputs.Remove(target.PlayerId);
                     Log.Info($"[Combat] fire player={playerId} accepted clientTick={request.ClientTick} ammo={shooter.Weapon.Ammo} " +
                              $"hit=player target={target.PlayerId} damage={WeaponConfig.Default.Damage:0.#} health={target.Health:0.#} killed=true");
                 }
@@ -283,10 +287,12 @@ namespace FPSGame.Server.World
             state.Alive = true;
             state.RespawnAtSeconds = 0.0;
             state.Weapon.Reset();
+            // 复活后不继承死亡前的残留输入，后续只接受新生成的输入。
+            pendingInputs.Remove(state.PlayerId);
             Log.Info($"[Combat] respawn player={state.PlayerId} pos={state.Position} health={state.Health:0.#}");
         }
 
-        // 校验并缓存玩家最新输入，不直接修改玩家状态。
+        // 校验并按到达顺序缓存玩家输入，不直接修改玩家状态。
         public void QueueInput(long playerId, C2G_PlayerInput input)
         {
             // 只接受已登录并加入模拟的玩家输入。
@@ -302,13 +308,26 @@ namespace FPSGame.Server.World
                 return;
             }
 
-            // 只接受序号更大的输入，忽略重复、乱序以及已被应用过的旧输入。
-            if (input.InputTick <= state.LastAckInput)
+            // 死亡玩家不接收新输入，避免复活后消费死亡期间积压的过期指令。
+            if (!state.Alive)
             {
                 return;
             }
 
-            if (pendingInputs.TryGetValue(playerId, out var previous) && input.InputTick <= previous.InputTick)
+            // 只接受序号更大的输入，忽略重复、乱序以及已被应用过的旧输入。
+            if (input.InputTick <= state.LastAckInput || input.InputTick <= state.LastQueuedInput)
+            {
+                return;
+            }
+
+            if (!pendingInputs.TryGetValue(playerId, out var queue))
+            {
+                queue = new Queue<PendingInput>();
+                pendingInputs.Add(playerId, queue);
+            }
+
+            // 队列已满时忽略新输入，等待后续逻辑 tick 消费后恢复接收。
+            if (queue.Count >= MaxQueuedInputs)
             {
                 return;
             }
@@ -324,7 +343,7 @@ namespace FPSGame.Server.World
                 moveZ *= scale;
             }
 
-            pendingInputs[playerId] = new PendingInput
+            queue.Enqueue(new PendingInput
             {
                 InputTick = input.InputTick,
                 MoveX = moveX,
@@ -332,7 +351,8 @@ namespace FPSGame.Server.World
                 Yaw = input.Yaw,
                 Pitch = input.Pitch,
                 Buttons = input.Buttons
-            };
+            });
+            state.LastQueuedInput = input.InputTick;
         }
 
         // 按固定步长推进一帧权威移动，并输出周期指标与位置日志。
@@ -342,7 +362,7 @@ namespace FPSGame.Server.World
             var dt = 1f / GameConstants.TickRate;
             var now = logClock.Elapsed.TotalSeconds;
 
-            // 每个玩家消费最新输入；死亡玩家跳过移动并在倒计时结束后复活。
+            // 每个玩家按发送顺序消费一条输入；死亡玩家跳过移动并在倒计时结束后复活。
             foreach (var state in players.Values)
             {
                 if (!state.Alive)
@@ -356,32 +376,27 @@ namespace FPSGame.Server.World
                     continue;
                 }
 
-                var hasInput = pendingInputs.TryGetValue(state.PlayerId, out var input);
-                if (hasInput)
+                // 队列为空时保持现有状态，不额外推进物理，确保客户端按输入序号重放可复现服务端结果。
+                if (!pendingInputs.TryGetValue(state.PlayerId, out var queue) || queue.Count == 0)
+                {
+                    continue;
+                }
+
+                var input = queue.Dequeue();
+                if (queue.Count == 0)
                 {
                     pendingInputs.Remove(state.PlayerId);
                 }
 
-                var wishDirection = Vec3.Zero;
-                var run = false;
-                if (hasInput)
-                {
-                    wishDirection = PlayerMotor.ComputeWishDirection(input.Yaw, input.MoveX, input.MoveZ);
-                    run = (input.Buttons & RunButtonMask) != 0u;
-                }
-
+                var wishDirection = PlayerMotor.ComputeWishDirection(input.Yaw, input.MoveX, input.MoveZ);
+                var run = (input.Buttons & RunButtonMask) != 0u;
                 PlayerMotor.Step(state.Position, state.Velocity, dt, wishDirection, run, world,
                     out var newPosition, out var newVelocity, out _);
                 state.Position = newPosition;
                 state.Velocity = newVelocity;
-
-                // 只有应用了输入才更新视角与最后确认的输入序号。
-                if (hasInput)
-                {
-                    state.Yaw = input.Yaw;
-                    state.Pitch = input.Pitch;
-                    state.LastAckInput = input.InputTick;
-                }
+                state.Yaw = input.Yaw;
+                state.Pitch = input.Pitch;
+                state.LastAckInput = input.InputTick;
             }
 
             serverTick++;

@@ -1,7 +1,9 @@
 // 在 Game Scene 创建时建立世界模拟并注册逻辑与快照计时器，销毁时停止计时器。
+using System.Diagnostics;
 using Fantasy;
 using Fantasy.Assembly;
 using Fantasy.Tasks;
+using FPSGame.Shared;
 using FPSGame.Shared.Simulation;
 
 namespace FPSGame.Server.World
@@ -10,11 +12,17 @@ namespace FPSGame.Server.World
     [Collectible("Game")]
     public sealed class GameSceneLifecycle : SceneLifecycle
     {
-        // 逻辑 tick 间隔，约 30 Hz。
-        private const long LogicIntervalMs = 33;
+        // 逻辑时钟轮询间隔，按真实经过时间累计驱动精确 30 Hz 逻辑步进。
+        private const long LogicPollIntervalMs = 5;
 
         // 快照发送间隔，20 Hz。
         private const long SnapshotIntervalMs = 50;
+
+        // 单次轮询最多累计的真实时间，避免长时间卡顿后集中补发大量逻辑帧。
+        private const double MaxLogicCatchUpSeconds = 0.25;
+
+        // 共享逻辑步长，与服务端模拟和客户端预测使用的固定步长一致。
+        private static readonly double LogicStepSeconds = 1.0 / GameConstants.TickRate;
 
         // 当前世界模拟，供登录处理器、输入处理器与断线清理访问。
         public static WorldSimulation? Simulation { get; private set; }
@@ -24,6 +32,15 @@ namespace FPSGame.Server.World
 
         // 保存快照计时器编号，销毁时用于停止。
         private long snapshotTimerId;
+
+        // 测量逻辑时钟经过的真实时间，用于累计固定步长。
+        private readonly Stopwatch logicClock = Stopwatch.StartNew();
+
+        // 上一次轮询时的逻辑时钟时间戳，单位为秒。
+        private double lastLogicPollSeconds;
+
+        // 尚未消费的累计时间，单位为秒。
+        private double logicAccumulatorSeconds;
 
         // 创建共享碰撞世界与世界模拟，并注册两个周期计时器。
         protected override async FTask OnCreate(Scene scene)
@@ -39,11 +56,34 @@ namespace FPSGame.Server.World
             var collision = CollisionWorld.FromLevel(data);
             var simulation = new WorldSimulation(collision);
             Simulation = simulation;
-            logicTimerId = scene.TimerScheduler.RepeatedTimer(LogicIntervalMs, simulation.TickLogic);
+            lastLogicPollSeconds = logicClock.Elapsed.TotalSeconds;
+            logicAccumulatorSeconds = 0.0;
+            logicTimerId = scene.TimerScheduler.RepeatedTimer(LogicPollIntervalMs, UpdateLogic);
             snapshotTimerId = scene.TimerScheduler.RepeatedTimer(SnapshotIntervalMs, simulation.TickSnapshot);
             Log.Info($"[World] simulation started boxes={collision.BoxCount} capsules={collision.CapsuleCount} " +
-                     $"logic={LogicIntervalMs}ms snapshot={SnapshotIntervalMs}ms");
+                     $"logic={GameConstants.TickRate}Hz snapshot={SnapshotIntervalMs}ms");
             await FTask.CompletedTask;
+        }
+
+        // 按真实经过时间累计并执行固定 30 Hz 逻辑 tick，避免毫秒定时器造成 tick 速率偏差。
+        private void UpdateLogic()
+        {
+            var now = logicClock.Elapsed.TotalSeconds;
+            var elapsed = now - lastLogicPollSeconds;
+            lastLogicPollSeconds = now;
+
+            // 长时间卡顿后限制单次补帧时间，避免一次性补发过多逻辑 tick。
+            if (elapsed > MaxLogicCatchUpSeconds)
+            {
+                elapsed = MaxLogicCatchUpSeconds;
+            }
+
+            logicAccumulatorSeconds += elapsed;
+            while (logicAccumulatorSeconds >= LogicStepSeconds)
+            {
+                logicAccumulatorSeconds -= LogicStepSeconds;
+                Simulation?.TickLogic();
+            }
         }
 
         // 停止两个周期计时器并清理当前模拟引用。

@@ -106,6 +106,8 @@ namespace FPSGame.Client
 
                 // 为根节点添加动画相关组件并绑定共享动画控制器与 Avatar。
                 animator = root.AddComponent<Animator>();
+                // 关闭根运动，角色位移完全由客户端预测与服务端状态驱动。
+                animator.applyRootMotion = false;
                 rigBuilder = root.AddComponent<RigBuilder>();
                 animComp = root.AddComponent<AnimComp_1001>();
                 animator.runtimeAnimatorController = assets.Controller;

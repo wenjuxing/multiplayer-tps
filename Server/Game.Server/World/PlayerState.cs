@@ -34,6 +34,9 @@ namespace FPSGame.Server.World
         // 服务端最后应用的输入序号。
         public uint LastAckInput;
 
+        // 服务端最后接受入队的输入序号，用于拒绝重复或乱序输入。
+        public uint LastQueuedInput;
+
         // 玩家是否存活，死亡玩家不参与命中。
         public bool Alive;
 

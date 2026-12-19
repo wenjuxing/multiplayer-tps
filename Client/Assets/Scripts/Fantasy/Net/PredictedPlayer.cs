@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using FPSGame.Shared;
 using FPSGame.Shared.Config;
@@ -20,11 +21,17 @@ namespace FPSGame.Client
         // 预测的胶囊中心位置。
         private Vec3 position;
 
+        // 上一次固定预测步进前的胶囊中心位置，用于本地渲染插值。
+        private Vec3 previousPosition;
+
         // 预测的世界空间速度。
         private Vec3 velocity;
 
         // 最近一次输入对应的水平视角弧度。
         private float yaw;
+
+        // 上一次固定预测步进前的水平视角弧度，用于本地渲染插值。
+        private float previousYaw;
 
         // 最近一次输入对应的垂直视角弧度。
         private float pitch;
@@ -58,6 +65,7 @@ namespace FPSGame.Client
         {
             this.world = world;
             position = world.Spawn;
+            previousPosition = position;
             velocity = Vec3.Zero;
         }
 
@@ -80,6 +88,10 @@ namespace FPSGame.Client
                 Run = run
             };
             pendingInputs.Add(input);
+
+            // 记录本次固定步进前的状态，供表现层在相邻预测步之间插值显示。
+            previousPosition = position;
+            previousYaw = yaw;
             Simulate(input);
         }
 
@@ -97,6 +109,8 @@ namespace FPSGame.Client
             }
 
             // 记录快照中的存活与血量状态，供输入门控与 HUD 显示使用。
+            var hadSnapshot = HasSnapshot;
+            var wasAlive = IsAlive;
             IsAlive = remote.Alive;
             Health = remote.Health;
             HasSnapshot = true;
@@ -108,6 +122,9 @@ namespace FPSGame.Client
                 position = new Vec3(remote.X, remote.Y, remote.Z);
                 velocity = new Vec3(remote.VX, remote.VY, remote.VZ);
                 yaw = remote.Yaw;
+                // 死亡与复活位置可能相距较远，重置插值起点避免外观从死亡点滑向复活点。
+                previousPosition = position;
+                previousYaw = yaw;
                 return;
             }
 
@@ -133,6 +150,29 @@ namespace FPSGame.Client
             {
                 Simulate(pendingInputs[index]);
             }
+
+            // 首次快照或复活后位置发生跳变，重置插值起点，避免从旧位置滑向新位置。
+            if (!hadSnapshot || !wasAlive)
+            {
+                previousPosition = position;
+                previousYaw = yaw;
+            }
+        }
+
+        // 按 0 到 1 的渲染比例在上一次固定预测步与当前预测位置之间插值，供本地角色平滑显示。
+        public Vec3 SampleRenderPosition(float alpha)
+        {
+            var t = Clamp01(alpha);
+            return Vec3.Lerp(previousPosition, position, t);
+        }
+
+        // 按 0 到 1 的渲染比例在上一次与当前水平朝向之间按最短角插值。
+        public float SampleRenderYaw(float alpha)
+        {
+            var t = Clamp01(alpha);
+            var delta = yaw - previousYaw;
+            delta -= 2f * MathF.PI * MathF.Round(delta / (2f * MathF.PI));
+            return previousYaw + delta * t;
         }
 
         // 清空预测状态与未确认输入，断线时调用。
@@ -140,8 +180,10 @@ namespace FPSGame.Client
         {
             pendingInputs.Clear();
             position = world.Spawn;
+            previousPosition = position;
             velocity = Vec3.Zero;
             yaw = 0f;
+            previousYaw = 0f;
             pitch = 0f;
             IsAlive = true;
             Health = HeroConfig.Default.MaxHealth;
@@ -158,6 +200,22 @@ namespace FPSGame.Client
             velocity = newVelocity;
             yaw = input.Yaw;
             pitch = input.Pitch;
+        }
+
+        // 把渲染插值比例限制在 0 到 1 之间。
+        private static float Clamp01(float value)
+        {
+            if (value <= 0f)
+            {
+                return 0f;
+            }
+
+            if (value >= 1f)
+            {
+                return 1f;
+            }
+
+            return value;
         }
 
         // 保存一条已发送未确认的输入。

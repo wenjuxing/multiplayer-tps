@@ -39,6 +39,9 @@ namespace FPSGame.Client
             this.predicted = predicted;
         }
 
+        // 当前帧距下一次固定步进的时间比例，范围 0 到 1，供本地角色渲染插值使用。
+        public float RenderAlpha => Mathf.Clamp01(accumulator / SendInterval);
+
         // 每帧调用：按累加时间每 1/30 秒采样发送一次输入。
         public void Update(float deltaTime)
         {
