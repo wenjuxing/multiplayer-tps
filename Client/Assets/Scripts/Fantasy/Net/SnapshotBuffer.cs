@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Fantasy;
 
@@ -124,6 +125,104 @@ namespace FPSGame.Client
         public void Clear()
         {
             frames.Clear();
+        }
+
+        // 按渲染时刻采样指定玩家：相邻两帧按本地接收时间插值，队列不足时停在最早一帧，不外推。
+        public bool TrySamplePlayer(long playerId, double renderTime, out PlayerSnapshotData sample)
+        {
+            if (frames.Count == 0)
+            {
+                sample = default;
+                return false;
+            }
+
+            // 渲染时刻不晚于最早一帧或队列只有一帧时，直接返回最早一帧中该玩家的数据，不做外推。
+            var earliest = frames[0];
+            if (frames.Count == 1 || renderTime <= earliest.ReceiveTime)
+            {
+                return TryFindPlayer(earliest, playerId, out sample);
+            }
+
+            // 渲染时刻不早于最新一帧时，返回最新一帧中该玩家的数据，不做外推。
+            var latest = frames[frames.Count - 1];
+            if (renderTime >= latest.ReceiveTime)
+            {
+                return TryFindPlayer(latest, playerId, out sample);
+            }
+
+            // 从队尾向前找到渲染时刻落入的相邻帧区间，older 不晚于渲染时刻，newer 晚于渲染时刻。
+            var newerIndex = frames.Count - 1;
+            while (newerIndex > 0 && frames[newerIndex - 1].ReceiveTime > renderTime)
+            {
+                newerIndex--;
+            }
+
+            var older = frames[newerIndex - 1];
+            var newer = frames[newerIndex];
+            var hasOlder = TryFindPlayer(older, playerId, out var olderPlayer);
+            var hasNewer = TryFindPlayer(newer, playerId, out var newerPlayer);
+
+            // 两帧都包含该玩家时按接收时间比例插值，离散字段取较新一帧。
+            if (hasOlder && hasNewer)
+            {
+                var duration = newer.ReceiveTime - older.ReceiveTime;
+                var alpha = duration > 0.0 ? (float)((renderTime - older.ReceiveTime) / duration) : 1f;
+                if (alpha < 0f)
+                {
+                    alpha = 0f;
+                }
+                else if (alpha > 1f)
+                {
+                    alpha = 1f;
+                }
+
+                // 水平朝向用最短角差值插值后再归一化到 -PI 到 PI。
+                var yawDelta = ShortestAngleDelta(olderPlayer.Yaw, newerPlayer.Yaw);
+                sample = new PlayerSnapshotData
+                {
+                    PlayerId = newerPlayer.PlayerId,
+                    X = olderPlayer.X + (newerPlayer.X - olderPlayer.X) * alpha,
+                    Y = olderPlayer.Y + (newerPlayer.Y - olderPlayer.Y) * alpha,
+                    Z = olderPlayer.Z + (newerPlayer.Z - olderPlayer.Z) * alpha,
+                    Yaw = NormalizeAngle(olderPlayer.Yaw + yawDelta * alpha),
+                    Health = newerPlayer.Health,
+                    AnimState = newerPlayer.AnimState,
+                    VX = newerPlayer.VX,
+                    VY = newerPlayer.VY,
+                    VZ = newerPlayer.VZ
+                };
+                return true;
+            }
+
+            // 玩家只在较新帧出现时使用较新帧数据，属于快照真实位置而不是外推。
+            if (hasNewer)
+            {
+                sample = newerPlayer;
+                return true;
+            }
+
+            // 玩家只在较旧帧出现时冻结在较旧帧数据，等待视图超时移除。
+            if (hasOlder)
+            {
+                sample = olderPlayer;
+                return true;
+            }
+
+            sample = default;
+            return false;
+        }
+
+        // 计算从 from 转到 to 的最短角度差，结果位于 -PI 到 PI。
+        private static float ShortestAngleDelta(float from, float to)
+        {
+            var delta = to - from;
+            return delta - 2f * MathF.PI * MathF.Round(delta / (2f * MathF.PI));
+        }
+
+        // 把角度归一化到 -PI 到 PI，避免长时间累积后数值过大。
+        private static float NormalizeAngle(float angle)
+        {
+            return angle - 2f * MathF.PI * MathF.Round(angle / (2f * MathF.PI));
         }
 
         // 在一帧快照中查找指定玩家的数据。

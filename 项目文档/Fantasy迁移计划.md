@@ -44,7 +44,7 @@
 | T06 | P1 | 登录闭环：编辑器与出包连接本地服 | T05 | [x] |
 | T07 | P2 | 关卡碰撞数据导出与服务端加载 | T03, T06 | [x] |
 | T08 | P2 | 服务端移动 + 客户端输入/预测（单玩家） | T07 | [x] |
-| T09 | P2 | 远端玩家插值与双客户端验证 | T08 | [ ] |
+| T09 | P2 | 远端玩家插值与双客户端验证 | T08 | [x] |
 | T10 | P3 | 服务端射击校验、伤害与死亡 | T08 | [ ] |
 | T11 | P3 | 客户端开火表现与命中反馈 | T10 | [ ] |
 | T12 | P3 | 角色外观与武器数值迁移 | T06, T10 | [ ] |
@@ -575,11 +575,13 @@ try {
 
 ## T09 远端玩家插值与双客户端验证
 
+> **OpenSpec 变更：** `openspec/changes/add-remote-player-interpolation/`
+
 **目标：** 两个客户端互见对方，远端角色以 100–150 ms 缓冲插值，断线后消失。
 
 **改动文件：**
-- 新建：`Client/Assets/Scripts/Fantasy/Net/RemotePlayerView.cs`、`EntityViewManager.cs`
-- 修改：`SnapshotBuffer.cs`、`FantasyBootstrap.cs`；确认 `Gameplay.proto` 已有 `AnimState`，不重复定义
+- 新建：`Client/Assets/Scripts/Fantasy/Net/RemotePlayerView.cs`、`EntityViewManager.cs`、`Client/Assets/Fantasy/Resources/CapsuleBase.mat`
+- 修改：`SnapshotBuffer.cs`、`InputSampler.cs`、`FantasyBootstrap.cs`、`Server/Game.Server/World/WorldSimulation.cs`（仅错开出生位）；确认 `Gameplay.proto` 已有 `AnimState`，不重复定义
 - 服务端无需新增 spawn/despawn 消息；v1 全量广播，客户端用快照差集创建/销毁视图
 
 **接口：**
@@ -588,11 +590,11 @@ try {
 
 **步骤：**
 
-- [ ] 客户端维护快照队列，记录每帧的本地接收时间；渲染时刻 = 最新接收时间 - 120 ms，队列不足时停在最早一帧，不要外推。
-- [ ] 本地玩家位置用预测值，不参与远端插值；远端玩家只插值，不预测。
-- [ ] 新玩家出现时创建胶囊（不同颜色），离开/超时销毁；断线时清空所有远端视图。
-- [ ] 服务端在玩家销毁时从 `WorldSimulation` 移除，后续快照自然不再包含该 Id。
-- [ ] **用户手动操作：** 同时启动 Editor 和出包（或两个编辑器实例），分别登录。
+- [x] 客户端维护快照队列，记录每帧的本地接收时间；渲染时刻 = 最新接收时间 - 120 ms，队列不足时停在最早一帧，不要外推。
+- [x] 本地玩家位置用预测值，不参与远端插值；远端玩家只插值，不预测。
+- [x] 新玩家出现时创建胶囊（不同颜色），离开/超时销毁；断线时清空所有远端视图。
+- [x] 服务端在玩家销毁时从 `WorldSimulation` 移除，后续快照自然不再包含该 Id。
+- [x] **用户手动操作：** 同时启动 Editor 和出包（或两个编辑器实例），分别登录。
 
 **验证：**
 - 两个客户端互相看到对方移动，位置/朝向一致，没有明显跳变。
@@ -602,6 +604,8 @@ try {
 **提交：** `feat(client): 远端玩家插值与实体视图管理`
 
 **完成标准：** 2 人联机可互相看到平滑移动，断线清理正确。
+
+**执行记录（2026-12-19）：** 客户端 `SnapshotBuffer` 新增 `TrySamplePlayer`（相邻帧按本地接收时间插值、`Yaw` 最短角插值、离散字段取较新帧、不外推），新建 `RemotePlayerView` 与 `EntityViewManager` 按快照差集创建/超时销毁远端彩色胶囊并在断线时清空；`FantasyBootstrap` 接入 120 ms 渲染时刻、远端视图驱动与清理。按验证反馈调整：取消鼠标光标锁定与视角控制，`InputSampler` 只保留 WASD 与左 Shift 奔跑并固定发送 `Yaw`/`Pitch = 0`；新增 URP Lit 模板材质 `CapsuleBase.mat` 修复胶囊粉红色；`WorldSimulation` 增加 `SpawnOffsets`/`SelectSpawnPosition()` 为多名玩家分配错开出生位；相机改为第三人称固定俯视并用 `Vector3.SmoothDamp`（0.25 s）平滑跟随，使本地白色胶囊移动时在画面中可见。验证：`dotnet build Server/Game.Server` 0 警告 0 错误，服务端启动日志正常；Unity 编译无 `error CS`，Windows 客户端重新出包成功；用户双客户端手工验收确认互见、移动、视角固定、断线清理与重连正常。未修改协议、两端 `Generated/**`、`TestScene` 与 Mirror 业务代码。提交：`feat(client): 远端玩家插值与实体视图管理`。
 
 ---
 

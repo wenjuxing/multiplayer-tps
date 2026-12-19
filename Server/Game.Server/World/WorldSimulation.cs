@@ -24,6 +24,18 @@ namespace FPSGame.Server.World
         // 按键位中表示奔跑的最低标志位。
         private const uint RunButtonMask = 1u;
 
+        // 开发期多客户端出生偏移列表，相对关卡出生点依次错开，避免玩家胶囊与相机重叠。
+        private static readonly Vec3[] SpawnOffsets =
+        {
+            new Vec3(-1.2f, 0f, 0f),
+            new Vec3(1.2f, 0f, 0f),
+            new Vec3(-1.2f, 0f, 2.4f),
+            new Vec3(1.2f, 0f, 2.4f)
+        };
+
+        // 判定出生位已被占用的最小水平距离，单位为米。
+        private const float SpawnSeparation = 1.0f;
+
         // 共享碰撞世界，用于移动步进与台阶处理。
         private readonly CollisionWorld world;
 
@@ -99,7 +111,7 @@ namespace FPSGame.Server.World
             var state = new PlayerState
             {
                 PlayerId = playerId,
-                Position = world.Spawn,
+                Position = SelectSpawnPosition(),
                 Velocity = Vec3.Zero,
                 Yaw = 0f,
                 Pitch = 0f,
@@ -111,6 +123,33 @@ namespace FPSGame.Server.World
             players.Add(playerId, state);
             sessions.Add(playerId, session);
             Log.Info($"[World] spawn player={playerId} pos={state.Position}");
+        }
+
+        // 从出生偏移列表中选择第一个未被在线玩家占用的出生位置，避免多名玩家胶囊与相机重叠。
+        private Vec3 SelectSpawnPosition()
+        {
+            for (var index = 0; index < SpawnOffsets.Length; index++)
+            {
+                var candidate = world.Spawn + SpawnOffsets[index];
+                var occupied = false;
+                foreach (var state in players.Values)
+                {
+                    var offset = state.Position - candidate;
+                    if (offset.X * offset.X + offset.Z * offset.Z < SpawnSeparation * SpawnSeparation)
+                    {
+                        occupied = true;
+                        break;
+                    }
+                }
+
+                if (!occupied)
+                {
+                    return candidate;
+                }
+            }
+
+            // 出生位全部占用时回退到关卡出生点。
+            return world.Spawn;
         }
 
         // 从模拟中移除断线玩家，不存在时静默忽略。

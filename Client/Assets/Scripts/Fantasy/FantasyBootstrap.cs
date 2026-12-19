@@ -13,8 +13,17 @@ namespace FPSGame.Client
         // 关卡文件名，与服务端 Data/Levels 下的导出文件一致
         private const string LevelSceneName = "TestScene";
 
-        // 第一人称相机相对胶囊中心的眼高偏移，单位为米
-        private const float EyeHeightOffset = 0.7f;
+        // 第三人称相机相对胶囊中心的后上方偏移，使每个客户端都能看到本地胶囊，单位为米
+        private static readonly Vector3 CameraOffset = new Vector3(0f, 1.6f, -3.8f);
+
+        // 第三人称相机固定向下俯视角度，让胶囊位于画面中下部，单位为度
+        private const float CameraPitchDegrees = 15f;
+
+        // 相机跟随的平滑时间，移动时本地胶囊相对画面产生可见位移，停下后相机缓缓追上，单位为秒
+        private const float CameraFollowSmoothTime = 0.25f;
+
+        // 远端玩家插值缓冲时间，渲染时刻为最新快照接收时间减去该值
+        private const float InterpolationDelaySeconds = 0.12f;
 
         // 当前客户端连接，停止 Play 时关闭
         private FantasyConnection connection;
@@ -22,14 +31,23 @@ namespace FPSGame.Client
         // 本地玩家的预测与回滚重放
         private PredictedPlayer predictedPlayer;
 
+        // 远端玩家视图的创建、插值更新与清理
+        private EntityViewManager entityViewManager;
+
         // 30 Hz 输入采样与发送
         private InputSampler inputSampler;
 
         // 简单胶囊本地玩家对象
         private GameObject localPlayer;
 
+        // 本地胶囊使用的运行时材质，清理时释放
+        private Material localPlayerMaterial;
+
         // 跟随本地玩家的主相机
         private Camera followCamera;
+
+        // 相机平滑跟随的当前速度，供 Vector3.SmoothDamp 跨帧计算
+        private Vector3 cameraVelocity;
 
         // 创建 [Fantasy] 宿主对象、连接登录并初始化移动世界
         private async void Start()
@@ -71,6 +89,7 @@ namespace FPSGame.Client
             }
 
             UpdatePresentation();
+            UpdateRemoteViews();
         }
 
         // 读取关卡 JSON 构建共享碰撞，创建预测对象、胶囊本地玩家与相机跟随
@@ -106,6 +125,7 @@ namespace FPSGame.Client
             predictedPlayer = new PredictedPlayer(collision);
             predictedPlayer.SetPlayerId(connection.PlayerId);
             inputSampler = new InputSampler(connection, predictedPlayer);
+            entityViewManager = new EntityViewManager();
             connection.SnapshotReceived += HandleSnapshot;
 
             // 创建简单胶囊表示本地玩家，缩放对应共享胶囊半径 0.4 与高度 1.8
@@ -123,23 +143,41 @@ namespace FPSGame.Client
                 Destroy(primitiveCollider);
             }
 
+            // 使用 URP Lit 模板材质显示白色本地胶囊，避免默认材质在 URP 下显示为粉红色
+            var localRenderer = localPlayer.GetComponent<Renderer>();
+            if (localRenderer != null)
+            {
+                localPlayerMaterial = RemotePlayerView.CreateMaterial(Color.white);
+                localRenderer.sharedMaterial = localPlayerMaterial;
+            }
+
             localPlayer.transform.position = ToVector3(predictedPlayer.Position);
             followCamera = Camera.main;
 
-            // 锁定并隐藏光标，用于采集鼠标视角
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            // 初始化时相机直接放到目标位置，避免开场从场景初始位置缓慢滑入
+            cameraVelocity = Vector3.zero;
+            if (followCamera != null)
+            {
+                followCamera.transform.position = localPlayer.transform.position + CameraOffset;
+                followCamera.transform.rotation = Quaternion.Euler(CameraPitchDegrees, 0f, 0f);
+            }
 
             UpdatePresentation();
             Debug.Log($"[World] local player ready playerId={connection.PlayerId} spawn={predictedPlayer.Position} boxes={collision.BoxCount} capsules={collision.CapsuleCount}");
         }
 
-        // 收到快照后执行回滚与重放
+        // 收到快照后执行本地预测回滚，并刷新远端玩家实体集合
         private void HandleSnapshot(SnapshotFrame frame)
         {
             if (predictedPlayer != null)
             {
                 predictedPlayer.ApplySnapshot(frame);
+            }
+
+            // 本地玩家在视图管理器内被排除，只为其他玩家创建或刷新视图
+            if (entityViewManager != null && connection != null)
+            {
+                entityViewManager.Apply(frame, connection.PlayerId);
             }
         }
 
@@ -149,7 +187,7 @@ namespace FPSGame.Client
             CleanupWorld();
         }
 
-        // 把预测位置与视角同步到胶囊和跟随相机
+        // 把预测位置与固定朝向同步到胶囊和第三人称跟随相机
         private void UpdatePresentation()
         {
             if (predictedPlayer == null)
@@ -163,23 +201,50 @@ namespace FPSGame.Client
                 localPlayer.transform.position = position;
             }
 
-            // 第一人称相机位于胶囊眼高，旋转由水平与垂直视角决定
+            // 相机以平滑阻尼跟随胶囊后上方的目标位置，固定俯视角不随鼠标旋转
             if (followCamera != null)
             {
-                followCamera.transform.position = position + Vector3.up * EyeHeightOffset;
-                followCamera.transform.rotation = Quaternion.Euler(
-                    predictedPlayer.Pitch * Mathf.Rad2Deg,
-                    predictedPlayer.Yaw * Mathf.Rad2Deg,
-                    0f);
+                var targetPosition = position + CameraOffset;
+                followCamera.transform.position = Vector3.SmoothDamp(
+                    followCamera.transform.position, targetPosition, ref cameraVelocity, CameraFollowSmoothTime,
+                    Mathf.Infinity, Time.deltaTime);
+                followCamera.transform.rotation = Quaternion.Euler(CameraPitchDegrees, 0f, 0f);
             }
         }
 
-        // 清理本地胶囊、输入采样与光标状态
+        // 按最新快照接收时间减去固定延迟得到渲染时刻，更新远端视图插值
+        private void UpdateRemoteViews()
+        {
+            if (entityViewManager == null || connection == null)
+            {
+                return;
+            }
+
+            var snapshots = connection.Snapshots;
+            var latest = snapshots != null ? snapshots.Latest : null;
+            if (latest == null)
+            {
+                return;
+            }
+
+            // 渲染时刻只随最新快照接收时间前进，没有新快照时远端视图自然冻结
+            var renderTime = latest.ReceiveTime - InterpolationDelaySeconds;
+            entityViewManager.UpdateViews(snapshots, renderTime);
+        }
+
+        // 清理本地胶囊、输入采样与远端视图
         private void CleanupWorld()
         {
             if (connection != null)
             {
                 connection.SnapshotReceived -= HandleSnapshot;
+            }
+
+            // 销毁全部远端胶囊并清空视图表
+            if (entityViewManager != null)
+            {
+                entityViewManager.Clear();
+                entityViewManager = null;
             }
 
             if (localPlayer != null)
@@ -188,13 +253,16 @@ namespace FPSGame.Client
                 localPlayer = null;
             }
 
+            if (localPlayerMaterial != null)
+            {
+                Destroy(localPlayerMaterial);
+                localPlayerMaterial = null;
+            }
+
             inputSampler = null;
             predictedPlayer = null;
             followCamera = null;
-
-            // 恢复系统光标，避免退出 Play 后光标保持锁定
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            cameraVelocity = Vector3.zero;
         }
 
         // 把共享向量转换为 Unity 向量用于显示
