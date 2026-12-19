@@ -3,6 +3,7 @@ using Fantasy;
 using Fantasy.Network;
 using Fantasy.Tasks;
 using FPSGame.Server.Sessions;
+using FPSGame.Server.World;
 
 namespace FPSGame.Server.Handlers
 {
@@ -41,6 +42,8 @@ namespace FPSGame.Server.Handlers
 
             player.Account = request.Account;
             SessionPlayer.Register(player);
+            // 登录成功后在世界模拟的出生点创建玩家状态，重复登录由模拟去重
+            GameSceneLifecycle.Simulation?.AddPlayer(player.PlayerId, session);
             response.PlayerId = player.PlayerId;
 
             // 日志只记录账号与编号，不记录密码

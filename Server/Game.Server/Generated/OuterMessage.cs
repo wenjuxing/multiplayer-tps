@@ -182,6 +182,9 @@ namespace Fantasy
             Yaw = default;
             Health = default;
             AnimState = default;
+            VX = default;
+            VY = default;
+            VZ = default;
             ObjectPool<PlayerSnapshot>.Return(this);
         }
 
@@ -226,6 +229,24 @@ namespace Fantasy
         /// </summary>
         [ProtoMember(7)]
         public uint AnimState { get; set; }
+
+        /// <summary>
+        /// 世界速度 X
+        /// </summary>
+        [ProtoMember(8)]
+        public float VX { get; set; }
+
+        /// <summary>
+        /// 世界速度 Y
+        /// </summary>
+        [ProtoMember(9)]
+        public float VY { get; set; }
+
+        /// <summary>
+        /// 世界速度 Z
+        /// </summary>
+        [ProtoMember(10)]
+        public float VZ { get; set; }
     }
 
     /// <summary>

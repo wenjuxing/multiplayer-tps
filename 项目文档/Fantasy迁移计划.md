@@ -43,7 +43,7 @@
 | T05 | P1 | 协议 v1 与双端导出脚本 | T03, T04 | [x] |
 | T06 | P1 | 登录闭环：编辑器与出包连接本地服 | T05 | [x] |
 | T07 | P2 | 关卡碰撞数据导出与服务端加载 | T03, T06 | [x] |
-| T08 | P2 | 服务端移动 + 客户端输入/预测（单玩家） | T07 | [ ] |
+| T08 | P2 | 服务端移动 + 客户端输入/预测（单玩家） | T07 | [x] |
 | T09 | P2 | 远端玩家插值与双客户端验证 | T08 | [ ] |
 | T10 | P3 | 服务端射击校验、伤害与死亡 | T08 | [ ] |
 | T11 | P3 | 客户端开火表现与命中反馈 | T10 | [ ] |
@@ -528,6 +528,8 @@ try {
 
 ## T08 服务端移动 + 客户端输入/预测（单玩家）
 
+> **OpenSpec 变更：** `openspec/changes/add-server-movement/`
+
 **目标：** 单玩家闭环：客户端 30 Hz 上报输入，服务端 30 Hz 权威移动并 20 Hz 发快照，客户端本地预测与校正；撞墙不穿模。
 
 **改动文件：**
@@ -546,16 +548,16 @@ try {
 
 **步骤：**
 
-- [ ] 实现共享 `PlayerMotor`：水平加速/摩擦、重力 `-20`、贴地 `-2`、走 3/跑 5；先做轴分离的胶囊 vs AABB 扫掠，再处理台阶（高度 ≤ 0.35 m 直接抬升）。
-- [ ] 服务端 `GameSceneLifecycle`（`[Collectible("Game")]`）在 `OnCreate` 中创建 `WorldSimulation` 并注册两个 `scene.TimerScheduler.RepeatedTimer`：逻辑 33 ms、快照 50 ms；`OnDestroy` 停止计时器。
-- [ ] `C2G_PlayerInputHandler` 只缓存每个玩家最新输入及序号，不直接改位置；逻辑 tick 内应用。
-- [ ] 玩家登录后分配出生点，写入 `WorldSimulation`；Session 销毁时移除玩家（`DestroySystem<SessionPlayer>`）。
-- [ ] 快照广播：`Create(false)` + `session.Send` 后 `Dispose`，避免对象池误回收；只发给已登录 Session。
-- [ ] 服务端每 5 秒打印一次指标：逻辑 tick 平均/最大耗时、快照人数与字节数，供 T19 直接复用。
-- [ ] 客户端从 `Application.streamingAssetsPath/Levels/TestScene.json` 用 `JsonUtility` 读取 `LevelData`，构建与服务器一致的 `CollisionWorld`。
-- [ ] 客户端 `InputSampler` 采集 WASD、鼠标视角，30 Hz 发送 `C2G_PlayerInput`，输入序号自增；`PredictedPlayer` 用同一 `PlayerMotor` 预测，收到快照后用 `LastAckInput` 回滚并重放未确认输入。
-- [ ] 客户端用简单胶囊体表示本地玩家，场景相机跟随；先不做动画。
-- [ ] 只在 `FantasyTest` 场景启用新逻辑，`TestScene` 保持不变。
+- [x] 实现共享 `PlayerMotor`：水平加速/摩擦、重力 `-20`、贴地 `-2`、走 3/跑 5；先做轴分离的胶囊 vs AABB 扫掠，再处理台阶（高度 ≤ 0.35 m 直接抬升）。
+- [x] 服务端 `GameSceneLifecycle`（`[Collectible("Game")]`）在 `OnCreate` 中创建 `WorldSimulation` 并注册两个 `scene.TimerScheduler.RepeatedTimer`：逻辑 33 ms、快照 50 ms；`OnDestroy` 停止计时器。
+- [x] `C2G_PlayerInputHandler` 只缓存每个玩家最新输入及序号，不直接改位置；逻辑 tick 内应用。
+- [x] 玩家登录后分配出生点，写入 `WorldSimulation`；Session 销毁时移除玩家（`DestroySystem<SessionPlayer>`）。
+- [x] 快照广播：`Create(false)` + `session.Send` 后 `Dispose`，避免对象池误回收；只发给已登录 Session。
+- [x] 服务端每 5 秒打印一次指标：逻辑 tick 平均/最大耗时、快照人数与字节数，供 T19 直接复用。
+- [x] 客户端从 `Application.streamingAssetsPath/Levels/TestScene.json` 用 `JsonUtility` 读取 `LevelData`，构建与服务器一致的 `CollisionWorld`。
+- [x] 客户端 `InputSampler` 采集 WASD、鼠标视角，30 Hz 发送 `C2G_PlayerInput`，输入序号自增；`PredictedPlayer` 用同一 `PlayerMotor` 预测，收到快照后用 `LastAckInput` 回滚并重放未确认输入。
+- [x] 客户端用简单胶囊体表示本地玩家，场景相机跟随；先不做动画。
+- [x] 只在 `FantasyTest` 场景启用新逻辑，`TestScene` 保持不变。
 
 **验证：**
 - 服务端运行，Editor Play：WASD 移动、鼠标转向；服务端日志每 2 秒输出一次玩家位置。
@@ -566,6 +568,8 @@ try {
 **提交：** `feat(world): 服务端权威移动与客户端预测校正`
 
 **完成标准：** 单玩家移动由服务端裁决，客户端表现流畅且能校正；这是状态同步的核心闭环。
+
+**执行记录（2026-12-19）：** 协议 `PlayerSnapshot` 追加 `VX`/`VY`/`VZ`（字段 8/9/10），重新导出双端，`Outer.Cache` 哈希保持不变。新增共享 `Vec3`、`CollisionWorld`、`PlayerMotor`（固定步长 1/30 s，走 3/跑 5、重力 -20、贴地 -2、地面加减速 40、空中加速 10、胶囊半径 0.4/高 1.8、台阶 0.35 m，纯 C# 无引擎/框架引用）；服务端新增 `PlayerState`、`WorldSimulation`、`GameSceneLifecycle`、`C2G_PlayerInputHandler`，登录后出生并加入模拟、断线移除，逐 Session 以 `Create(false)` + `Send` + `Dispose` 广播快照并输出 5 秒指标与 2 秒位置日志；客户端新增 `SnapshotBuffer`、`PredictedPlayer`、`InputSampler`，`FantasyConnection` 订阅快照，`FantasyBootstrap` 加载 `StreamingAssets/Levels/TestScene.json` 完成预测、胶囊显示与相机跟随；`FPSGame.Client.Fantasy.asmdef` 增加 `Unity.InputSystem` 引用。验证：协议导出退出码 0；`dotnet build Server/Game.Server` 0 警告 0 错误；服务端启动日志含 `Level TestScene loaded: boxes=1 capsules=0 spawn=(0,1,0)`、`[World] simulation started boxes=1 capsules=0 logic=33ms snapshot=50ms`、`Startup Complete SceneCount:1` 与 `[World] tick avg=0.001ms max=0.023ms players=0 snapBytes≈0`（无玩家连接时）；UDP `127.0.0.1:20000` 监听，进程结束后释放并成功重启；Unity `6000.3.6f1` 批处理编译退出码 0、无 `error CS`，新脚本与 `Shared/Runtime/Simulation` 的 `.meta` 已生成；用户确认 Unity 手工验收通过。未修改 `TestScene` 与 Mirror 业务代码；延迟注入与 Windows 出包如需复核按本任务验收清单执行。提交：`feat(world): 服务端权威移动与客户端预测校正`。
 
 ---
 

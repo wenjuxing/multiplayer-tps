@@ -3,6 +3,7 @@ using System.Threading;
 using Fantasy;
 using Fantasy.Entitas;
 using Fantasy.Network;
+using FPSGame.Server.World;
 
 namespace FPSGame.Server.Sessions
 {
@@ -61,6 +62,8 @@ namespace FPSGame.Server.Sessions
         {
             var session = self.GetHost<Session>();
             SessionPlayer.Unregister(self);
+            // 断线时把玩家从世界模拟移除，后续快照不再包含该玩家
+            GameSceneLifecycle.Simulation?.RemovePlayer(self.PlayerId);
             Log.Info($"[Login] offline player={self.PlayerId} account={self.Account} session={session?.PeerId}");
             self.PlayerId = 0;
             self.Account = string.Empty;

@@ -1,0 +1,157 @@
+using System.Collections.Generic;
+using FPSGame.Shared;
+using FPSGame.Shared.Simulation;
+
+namespace FPSGame.Client
+{
+    // 维护本地玩家的预测状态、未确认输入队列与快照回滚重放。
+    public sealed class PredictedPlayer
+    {
+        // 固定预测步长，与服务端逻辑步长一致。
+        private static readonly float StepSeconds = 1f / GameConstants.TickRate;
+
+        // 共享碰撞世界，与服务端使用同一份关卡数据。
+        private readonly CollisionWorld world;
+
+        // 已发送但尚未被快照确认的输入队列，按发送顺序排列。
+        private readonly List<PendingInput> pendingInputs = new List<PendingInput>();
+
+        // 预测的胶囊中心位置。
+        private Vec3 position;
+
+        // 预测的世界空间速度。
+        private Vec3 velocity;
+
+        // 最近一次输入对应的水平视角弧度。
+        private float yaw;
+
+        // 最近一次输入对应的垂直视角弧度。
+        private float pitch;
+
+        // 本地玩家编号，用于在快照中查找自己。
+        public long PlayerId { get; private set; }
+
+        // 当前预测位置。
+        public Vec3 Position => position;
+
+        // 当前预测速度。
+        public Vec3 Velocity => velocity;
+
+        // 当前水平视角弧度。
+        public float Yaw => yaw;
+
+        // 当前垂直视角弧度。
+        public float Pitch => pitch;
+
+        // 使用共享碰撞世界创建预测状态，初始位置为关卡出生点。
+        public PredictedPlayer(CollisionWorld world)
+        {
+            this.world = world;
+            position = world.Spawn;
+            velocity = Vec3.Zero;
+        }
+
+        // 设置登录返回的本地玩家编号。
+        public void SetPlayerId(long playerId)
+        {
+            PlayerId = playerId;
+        }
+
+        // 记录一条新输入并立即用共享移动规则推进本地预测。
+        public void Step(uint inputTick, float moveX, float moveZ, float inputYaw, float inputPitch, bool run)
+        {
+            var input = new PendingInput
+            {
+                InputTick = inputTick,
+                MoveX = moveX,
+                MoveZ = moveZ,
+                Yaw = inputYaw,
+                Pitch = inputPitch,
+                Run = run
+            };
+            pendingInputs.Add(input);
+            Simulate(input);
+        }
+
+        // 收到快照后丢弃已确认输入，回到服务端状态并重放剩余未确认输入。
+        public void ApplySnapshot(SnapshotFrame frame)
+        {
+            if (frame == null || PlayerId <= 0)
+            {
+                return;
+            }
+
+            if (!SnapshotBuffer.TryFindPlayer(frame, PlayerId, out var remote))
+            {
+                return;
+            }
+
+            // 已按序号发送的输入连续排列，从队首移除所有不大于确认序号的项。
+            var confirmedCount = 0;
+            while (confirmedCount < pendingInputs.Count && pendingInputs[confirmedCount].InputTick <= frame.LastAckInput)
+            {
+                confirmedCount++;
+            }
+
+            if (confirmedCount > 0)
+            {
+                pendingInputs.RemoveRange(0, confirmedCount);
+            }
+
+            // 重置为服务端快照中的权威位置、速度与朝向。
+            position = new Vec3(remote.X, remote.Y, remote.Z);
+            velocity = new Vec3(remote.VX, remote.VY, remote.VZ);
+            yaw = remote.Yaw;
+
+            // 按原顺序重放尚未确认的输入，不重复入队也不重复发送。
+            for (var index = 0; index < pendingInputs.Count; index++)
+            {
+                Simulate(pendingInputs[index]);
+            }
+        }
+
+        // 清空预测状态与未确认输入，断线时调用。
+        public void Reset()
+        {
+            pendingInputs.Clear();
+            position = world.Spawn;
+            velocity = Vec3.Zero;
+            yaw = 0f;
+            pitch = 0f;
+        }
+
+        // 使用共享移动规则以固定步长推进一条输入。
+        private void Simulate(PendingInput input)
+        {
+            var wishDirection = PlayerMotor.ComputeWishDirection(input.Yaw, input.MoveX, input.MoveZ);
+            PlayerMotor.Step(position, velocity, StepSeconds, wishDirection, input.Run, world,
+                out var newPosition, out var newVelocity, out _);
+            position = newPosition;
+            velocity = newVelocity;
+            yaw = input.Yaw;
+            pitch = input.Pitch;
+        }
+
+        // 保存一条已发送未确认的输入。
+        private struct PendingInput
+        {
+            // 输入序号。
+            public uint InputTick;
+
+            // 相机右方向移动分量。
+            public float MoveX;
+
+            // 相机前方向移动分量。
+            public float MoveZ;
+
+            // 水平视角弧度。
+            public float Yaw;
+
+            // 垂直视角弧度。
+            public float Pitch;
+
+            // 是否奔跑。
+            public bool Run;
+        }
+    }
+}

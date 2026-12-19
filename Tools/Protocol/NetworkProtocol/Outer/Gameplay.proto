@@ -29,4 +29,7 @@ message PlayerSnapshot
     float Yaw = 5;        /// 水平朝向
     float Health = 6;     /// 当前血量
     uint32 AnimState = 7; /// 动画状态
+    float VX = 8;         /// 世界速度 X
+    float VY = 9;         /// 世界速度 Y
+    float VZ = 10;        /// 世界速度 Z
 }

@@ -21,6 +21,9 @@ namespace FPSGame.Server.World
         // 最近一次成功加载的关卡，供后续场景生命周期复用。
         public static LevelCollision? Current { get; private set; }
 
+        // 最近一次成功解析的原始关卡数据，供共享碰撞世界构建使用。
+        public static LevelData? CurrentData { get; private set; }
+
         // 读取指定关卡并打印加载结果，文件缺失或内容无效时抛出异常。
         public static LevelCollision Load(string sceneName)
         {
@@ -53,6 +56,7 @@ namespace FPSGame.Server.World
 
             var level = LevelCollision.FromLevel(data);
             Current = level;
+            CurrentData = data;
 
             // 加载发生在 Fantasy 主机启动前，直接写控制台避免依赖尚未初始化的日志系统。
             Console.WriteLine($"Level {level.SceneName} loaded: boxes={level.Boxes.Count} capsules={level.Capsules.Count} " +
