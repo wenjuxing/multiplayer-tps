@@ -81,6 +81,7 @@ Unity 的 `Tools > FPSGame-Y1` 菜单调用编辑器构建工具，服务端产�
 - 首次接入新数据库时，先执行 `Tools/deploy/sql/init-lighthouse-db.sql` 创建 `tpsgame` 库、`tpsgame_app` 账号和 `player_account` 表。
 
 - 本地开发可在启动服务端前设置 `FPSGAME_MYSQL`（例如 PowerShell：`$env:FPSGAME_MYSQL = "Server=127.0.0.1;Port=3306;Database=tpsgame;User ID=tpsgame_app;Password=替换为实际密码;"`），不要把真实连接串写入仓库或日志。
+- 本地 Windows 也可以双击仓库根目录的 `server.bat` 启动 .NET 服务端，脚本使用当前用户环境变量中的 `FPSGAME_MYSQL` 并自动编译运行 `Server/Game.Server`。
 - 旧 Unity 服务端（Mirror 流程，T17/T18 前保留）仍读取 `FPSGAME_DB_CONNECTION`，本地也可写入 `Application.persistentDataPath/db_connection.txt`（可用 `FPSGAME_DB_CONNECTION_FILE` 指向其他文件）；两种变量名不要混用。
 - `/etc/fpsgame` 目录建议权限 `700`，只允许服务运行用户与管理员访问。
 

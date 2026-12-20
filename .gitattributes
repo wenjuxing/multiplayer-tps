@@ -135,6 +135,9 @@
 *.uxml    text eol=lf
 *.uss     text eol=lf
 
+# 批处理脚本：Windows cmd 需要 CRLF，避免检出为 LF 导致解析异常
+*.bat     text eol=crlf
+
 # ===========================================================================
 # 关于 merge=unityyamlmerge（Unity 智能合并）—— 重要
 #
