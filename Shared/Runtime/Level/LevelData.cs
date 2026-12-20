@@ -18,6 +18,26 @@ namespace FPSGame.Shared.Level
 
         // 静态胶囊碰撞列表，胶囊轴为本地 Y 轴。
         public List<CapsuleData> capsules = new List<CapsuleData>();
+
+        // 敌人刷新点列表，导出场景中的 EnemySpawnPoint；旧关卡文件缺少该字段时按空列表处理。
+        public List<EnemySpawnData> enemySpawns = new List<EnemySpawnData>();
+    }
+
+    // 敌人刷新点，记录敌人类型键与刷新世界坐标。
+    [Serializable]
+    public sealed class EnemySpawnData
+    {
+        // 敌人类型键，对应 EnemyCatalog 中的 enemyId。
+        public string enemyId = string.Empty;
+
+        // 刷新点世界坐标 X 分量。
+        public float x;
+
+        // 刷新点世界坐标 Y 分量。
+        public float y;
+
+        // 刷新点世界坐标 Z 分量。
+        public float z;
     }
 
     // 三维坐标，字段名与 JSON 保持一致。

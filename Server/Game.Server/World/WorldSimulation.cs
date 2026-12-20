@@ -1,12 +1,15 @@
-// 维护服务端权威的玩家状态、输入缓存、30 Hz 逻辑步进、20 Hz 快照广播与周期指标日志。
+// 维护服务端权威的玩家与敌人状态、输入缓存、30 Hz 逻辑步进、20 Hz 快照广播与周期指标日志。
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Fantasy;
 using Fantasy.Network;
+using FPSGame.Server.AI;
 using FPSGame.Server.Combat;
 using FPSGame.Shared;
+using FPSGame.Shared.AI;
 using FPSGame.Shared.Config;
+using FPSGame.Shared.Level;
 using FPSGame.Shared.Simulation;
 
 namespace FPSGame.Server.World
@@ -43,6 +46,9 @@ namespace FPSGame.Server.World
 
         // 共享碰撞世界，用于移动步进与台阶处理。
         private readonly CollisionWorld world;
+
+        // 敌人刷新与 AI 更新器，在逻辑 tick 内更新并在快照中输出敌人状态。
+        private readonly EnemySpawner enemySpawner;
 
         // 按玩家编号保存的权威状态。
         private readonly Dictionary<long, PlayerState> players = new Dictionary<long, PlayerState>();
@@ -86,10 +92,11 @@ namespace FPSGame.Server.World
         // 上次输出玩家位置日志的时间戳（秒）。
         private double lastPositionSeconds;
 
-        // 使用共享碰撞世界创建模拟，出生点取自关卡数据。
-        public WorldSimulation(CollisionWorld world)
+        // 使用共享碰撞世界与关卡刷新点创建模拟，出生点与刷新点均取自关卡数据。
+        public WorldSimulation(CollisionWorld world, IReadOnlyList<EnemySpawnData>? enemySpawnPoints = null)
         {
             this.world = world ?? throw new ArgumentNullException(nameof(world));
+            enemySpawner = new EnemySpawner(this.world, enemySpawnPoints, BroadcastEnemyEvent, ApplyEnemyAttack);
         }
 
         // 当前在线玩家数量。
@@ -232,7 +239,7 @@ namespace FPSGame.Server.World
 
             // 用共享碰撞世界与玩家胶囊求最近命中，并填写响应。
             var origin = new Vec3(request.OriginX, request.OriginY, request.OriginZ);
-            var hit = HitDetection.Cast(origin, direction, WeaponConfig.Default.Range, world, players.Values, playerId);
+            var hit = HitDetection.Cast(origin, direction, WeaponConfig.Default.Range, world, players.Values, enemySpawner.Enemies, playerId);
             response.Hit = hit.Hit;
             response.TargetId = hit.TargetId;
             response.HitX = hit.Point.X;
@@ -259,6 +266,39 @@ namespace FPSGame.Server.World
                              $"hit=player target={target.PlayerId} damage={WeaponConfig.Default.Damage:0.#} health={target.Health:0.#} killed=false");
                 }
             }
+            else if (hit.Hit == 3u)
+            {
+                // 命中未死亡敌人时扣血并广播受击事件，血量归零后进入尸体阶段并广播死亡事件。
+                if (enemySpawner.TryGetEnemy(hit.TargetId, out var enemy) && !enemy.IsDead)
+                {
+                    var damage = WeaponConfig.Default.Damage;
+                    enemy.Health = MathF.Max(0f, enemy.Health - damage);
+                    BroadcastEnemyEvent(enemy.EnemyId, EnemyEventType.Hit);
+                    if (enemy.Health <= 0f)
+                    {
+                        enemy.Health = 0f;
+                        enemy.State = EnemyStateType.Dead;
+                        enemy.TargetPlayerId = 0;
+                        enemy.CorpseRemoveAtSeconds = now + enemy.Config.CorpseLifetimeSeconds;
+                        BroadcastEnemyEvent(enemy.EnemyId, EnemyEventType.Death);
+                        Log.Info($"[Enemy] hit enemy={enemy.EnemyId} attacker={playerId} damage={damage:0.#} health={enemy.Health:0.#} killed=true");
+                        Log.Info($"[Enemy] death enemy={enemy.EnemyId} killer={playerId} pos={enemy.Position}");
+                        Log.Info($"[Combat] fire player={playerId} accepted clientTick={request.ClientTick} ammo={shooter.Weapon.Ammo} " +
+                                 $"hit=enemy target={enemy.EnemyId} damage={damage:0.#} killed=true");
+                    }
+                    else
+                    {
+                        Log.Info($"[Enemy] hit enemy={enemy.EnemyId} attacker={playerId} damage={damage:0.#} health={enemy.Health:0.#} killed=false");
+                        Log.Info($"[Combat] fire player={playerId} accepted clientTick={request.ClientTick} ammo={shooter.Weapon.Ammo} " +
+                                 $"hit=enemy target={enemy.EnemyId} damage={damage:0.#} killed=false");
+                    }
+                }
+                else
+                {
+                    Log.Info($"[Combat] fire player={playerId} accepted clientTick={request.ClientTick} ammo={shooter.Weapon.Ammo} " +
+                             $"hit=enemy target={hit.TargetId} stale=true");
+                }
+            }
             else if (hit.Hit == 2u)
             {
                 Log.Info($"[Combat] fire player={playerId} accepted clientTick={request.ClientTick} ammo={shooter.Weapon.Ammo} " +
@@ -267,6 +307,45 @@ namespace FPSGame.Server.World
             else
             {
                 Log.Info($"[Combat] fire player={playerId} accepted clientTick={request.ClientTick} ammo={shooter.Weapon.Ammo} hit=none point={hit.Point}");
+            }
+        }
+
+        // 向所有已登录且未释放的 Session 广播一条敌人事件，每个 Session 单独创建消息并在发送后归还对象池。
+        private void BroadcastEnemyEvent(long enemyId, EnemyEventType eventType)
+        {
+            foreach (var session in sessions.Values)
+            {
+                if (session.IsDisposed)
+                {
+                    continue;
+                }
+
+                var message = G2C_EnemyEvent.Create();
+                message.EnemyId = enemyId;
+                message.EventType = (uint)eventType;
+                session.Send(message);
+                message.Dispose();
+            }
+        }
+
+        // 结算敌人近战攻击：扣除玩家血量并记录攻击日志，血量归零时沿用 3 秒复活规则。
+        private void ApplyEnemyAttack(EnemyState enemy, PlayerState target, double now)
+        {
+            var damage = enemy.Config.AttackDamage;
+            target.Health = MathF.Max(0f, target.Health - damage);
+            if (target.Health <= 0f)
+            {
+                target.Health = 0f;
+                target.Alive = false;
+                target.Velocity = Vec3.Zero;
+                target.RespawnAtSeconds = now + RespawnDelaySeconds;
+                pendingInputs.Remove(target.PlayerId);
+                Log.Info($"[Enemy] attack enemy={enemy.EnemyId} player={target.PlayerId} damage={damage:0.#} health={target.Health:0.#} killed=true");
+                Log.Info($"[Combat] enemy={enemy.EnemyId} killed player={target.PlayerId} respawnIn={RespawnDelaySeconds:0.#}");
+            }
+            else
+            {
+                Log.Info($"[Enemy] attack enemy={enemy.EnemyId} player={target.PlayerId} damage={damage:0.#} health={target.Health:0.#} killed=false");
             }
         }
 
@@ -399,6 +478,9 @@ namespace FPSGame.Server.World
                 state.LastAckInput = input.InputTick;
             }
 
+            // 在玩家移动之后更新敌人，使追击与攻击使用本 tick 最新的玩家位置。
+            enemySpawner.Tick(dt, now, players);
+
             serverTick++;
             tickStopwatch.Stop();
             var elapsed = tickStopwatch.Elapsed.TotalMilliseconds;
@@ -480,6 +562,22 @@ namespace FPSGame.Server.World
                     snapshot.Players.Add(item);
                 }
 
+                // 所有当前敌人写入快照，死亡尸体在保留时间内同样输出并标记 State=3。
+                var enemyList = enemySpawner.Enemies;
+                for (var index = 0; index < enemyList.Count; index++)
+                {
+                    var enemy = enemyList[index];
+                    var item = EnemySnapshot.Create();
+                    item.EnemyId = enemy.EnemyId;
+                    item.X = enemy.Position.X;
+                    item.Y = enemy.Position.Y;
+                    item.Z = enemy.Position.Z;
+                    item.Yaw = enemy.Yaw;
+                    item.Health = enemy.Health;
+                    item.State = (uint)enemy.State;
+                    snapshot.Enemies.Add(item);
+                }
+
                 var playerCount = snapshot.Players.Count;
                 var estimatedBytes = EstimateSnapshotBytes(snapshot);
                 session.Send(snapshot);
@@ -511,7 +609,20 @@ namespace FPSGame.Server.World
                 playersSize += 1 + VarintSize((ulong)playerSize) + playerSize;
             }
 
-            return size + 1 + VarintSize((ulong)playersSize) + playersSize;
+            // 每个敌人项包含编号、五个浮点字段与状态字段。
+            var enemiesSize = 0;
+            for (var index = 0; index < snapshot.Enemies.Count; index++)
+            {
+                var enemy = snapshot.Enemies[index];
+                var enemySize = 1 + VarintSize((ulong)enemy.EnemyId);
+                // X、Y、Z、Yaw、Health 各为 1 字节标签加 4 字节浮点值。
+                enemySize += 5 * 5;
+                enemySize += 1 + VarintSize(enemy.State);
+                enemiesSize += 1 + VarintSize((ulong)enemySize) + enemySize;
+            }
+
+            return size + 1 + VarintSize((ulong)playersSize) + playersSize +
+                   1 + VarintSize((ulong)enemiesSize) + enemiesSize;
         }
 
         // 计算无符号变长整数占用的字节数。

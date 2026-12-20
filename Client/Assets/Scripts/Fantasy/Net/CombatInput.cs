@@ -104,12 +104,18 @@ namespace FPSGame.Client
                 var hitPoint = new Vec3(response.HitX, response.HitY, response.HitZ);
                 shotEffects?.PlayTracer(muzzlePosition, new Vector3(response.HitX, response.HitY, response.HitZ));
 
-                // 命中玩家与命中场景使用不同颜色与音效的反馈，未命中只有弹道线
+                // 命中玩家、命中敌人与命中场景使用不同颜色与音效的反馈，未命中只有弹道线
                 if (response.Hit == 1u)
                 {
                     shotEffects?.PlayHit(hitPoint, true);
                     hitMarkerUI?.ShowHit(true);
                     Debug.Log($"[Combat] hit player target={response.TargetId} point=({response.HitX:0.###},{response.HitY:0.###},{response.HitZ:0.###})");
+                }
+                else if (response.Hit == 3u)
+                {
+                    shotEffects?.PlayHit(hitPoint, true);
+                    hitMarkerUI?.ShowHit(true);
+                    Debug.Log($"[Combat] hit enemy target={response.TargetId} point=({response.HitX:0.###},{response.HitY:0.###},{response.HitZ:0.###})");
                 }
                 else if (response.Hit == 2u)
                 {

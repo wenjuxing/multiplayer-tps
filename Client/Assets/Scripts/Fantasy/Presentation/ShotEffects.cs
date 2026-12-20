@@ -56,6 +56,24 @@ namespace FPSGame.Client
         // 场景命中占位音的主频率。
         private const float SceneHitFrequency = 220f;
 
+        // 敌人受击事件特效的显示寿命，单位为秒。
+        private const float EnemyHitEffectSeconds = 0.2f;
+
+        // 敌人死亡事件特效的显示寿命，单位为秒。
+        private const float EnemyDeathEffectSeconds = 0.45f;
+
+        // 敌人受击特效小球的起始与结束直径，单位为米。
+        private const float EnemyHitStartScale = 0.16f;
+        private const float EnemyHitEndScale = 0.38f;
+
+        // 敌人死亡特效小球的起始与结束直径，单位为米。
+        private const float EnemyDeathStartScale = 0.25f;
+        private const float EnemyDeathEndScale = 0.85f;
+
+        // 敌人死亡占位音的时长与主频率。
+        private const float EnemyDeathAudioSeconds = 0.22f;
+        private const float EnemyDeathFrequency = 160f;
+
         // 枪口火光的颜色。
         private static readonly Color MuzzleColor = new Color(1f, 0.85f, 0.35f, 1f);
 
@@ -67,6 +85,12 @@ namespace FPSGame.Client
 
         // 命中场景的特效颜色，与玩家命中颜色不同。
         private static readonly Color SceneHitColor = new Color(1f, 0.82f, 0.25f, 1f);
+
+        // 敌人受击事件特效颜色。
+        private static readonly Color EnemyHitColor = new Color(1f, 0.35f, 0.15f, 1f);
+
+        // 敌人死亡事件特效颜色。
+        private static readonly Color EnemyDeathColor = new Color(0.85f, 0.1f, 0.1f, 1f);
 
         // 特效根对象，所有临时特效与音源挂在其下方便统一清理。
         private readonly GameObject root;
@@ -89,6 +113,9 @@ namespace FPSGame.Client
         // 代码生成的场景命中音。
         private readonly AudioClip sceneHitClip;
 
+        // 代码生成的敌人死亡事件占位音。
+        private readonly AudioClip enemyDeathClip;
+
         // 创建特效根对象、加载模板并生成占位音频。
         public ShotEffects()
         {
@@ -107,6 +134,7 @@ namespace FPSGame.Client
             shotClip = CreateShotClip();
             playerHitClip = CreateToneClip("HitPlayerAudio", PlayerHitAudioSeconds, PlayerHitFrequency);
             sceneHitClip = CreateToneClip("HitSceneAudio", SceneHitAudioSeconds, SceneHitFrequency);
+            enemyDeathClip = CreateToneClip("EnemyDeathAudio", EnemyDeathAudioSeconds, EnemyDeathFrequency);
         }
 
         // 立即播放枪口火光与枪声，用于本地开火的预测反馈。
@@ -134,11 +162,35 @@ namespace FPSGame.Client
         public void PlayHit(Vec3 point, bool hitPlayer)
         {
             // 命中点使用短生命周期小球表现，随后按寿命销毁。
+            SpawnSphereEffect(point, hitPlayer ? "HitPlayerEffect" : "HitSceneEffect",
+                hitPlayer ? PlayerHitColor : SceneHitColor, HitSeconds, HitStartScale, HitEndScale);
+
+            PlayClip(hitPlayer ? playerHitClip : sceneHitClip, HitVolume);
+        }
+
+        // 在敌人位置播放受击事件特效，不改动敌人状态。
+        public void PlayEnemyHit(Vec3 point)
+        {
+            SpawnSphereEffect(point, "EnemyHitEventEffect", EnemyHitColor,
+                EnemyHitEffectSeconds, EnemyHitStartScale, EnemyHitEndScale);
+        }
+
+        // 在敌人位置播放死亡事件特效与占位音效。
+        public void PlayEnemyDeath(Vec3 point)
+        {
+            SpawnSphereEffect(point, "EnemyDeathEventEffect", EnemyDeathColor,
+                EnemyDeathEffectSeconds, EnemyDeathStartScale, EnemyDeathEndScale);
+            PlayClip(enemyDeathClip, HitVolume);
+        }
+
+        // 在指定位置创建随寿命放大的小球特效并登记到活动特效列表。
+        private void SpawnSphereEffect(Vec3 point, string name, Color color, float lifetime, float startScale, float endScale)
+        {
             var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            sphere.name = hitPlayer ? "HitPlayerEffect" : "HitSceneEffect";
+            sphere.name = name;
             sphere.transform.SetParent(root.transform, false);
             sphere.transform.position = ToVector3(point);
-            sphere.transform.localScale = Vector3.one * HitStartScale;
+            sphere.transform.localScale = Vector3.one * startScale;
 
             // 移除自带碰撞体，命中特效只用于视觉显示。
             var primitiveCollider = sphere.GetComponent<Collider>();
@@ -148,7 +200,7 @@ namespace FPSGame.Client
             }
 
             // 使用 URP Lit 模板材质着色，避免默认材质在 URP 下显示异常。
-            var material = RemotePlayerView.CreateMaterial(hitPlayer ? PlayerHitColor : SceneHitColor);
+            var material = RemotePlayerView.CreateMaterial(color);
             var renderer = sphere.GetComponent<Renderer>();
             if (renderer != null)
             {
@@ -160,12 +212,10 @@ namespace FPSGame.Client
                 GameObject = sphere,
                 Transform = sphere.transform,
                 Material = material,
-                Lifetime = HitSeconds,
-                StartScale = HitStartScale,
-                EndScale = HitEndScale
+                Lifetime = lifetime,
+                StartScale = startScale,
+                EndScale = endScale
             });
-
-            PlayClip(hitPlayer ? playerHitClip : sceneHitClip, HitVolume);
         }
 
         // 推进所有特效的寿命并更新缩放，到期后销毁对象与运行时材质。
@@ -209,6 +259,7 @@ namespace FPSGame.Client
             DestroyClip(shotClip);
             DestroyClip(playerHitClip);
             DestroyClip(sceneHitClip);
+            DestroyClip(enemyDeathClip);
             if (root != null)
             {
                 UnityEngine.Object.Destroy(root);

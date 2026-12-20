@@ -1,1 +1,1 @@
-﻿[{"name":"C2G_FireRequest","value":16787218},{"name":"C2G_LoginRequest","value":16787217},{"name":"C2G_PlayerInput","value":8398609},{"name":"G2C_FireResponse","value":25175826},{"name":"G2C_LoginResponse","value":25175825},{"name":"G2C_Snapshot","value":8398610}]
+﻿[{"name":"C2G_FireRequest","value":16787218},{"name":"C2G_LoginRequest","value":16787217},{"name":"C2G_PlayerInput","value":8398609},{"name":"G2C_EnemyEvent","value":8398611},{"name":"G2C_FireResponse","value":25175826},{"name":"G2C_LoginResponse","value":25175825},{"name":"G2C_Snapshot","value":8398610}]

@@ -41,6 +41,31 @@ namespace FPSGame.Client
         public float VZ;
     }
 
+    // 保存快照中单个敌人的数据副本，脱离池化消息单独使用。
+    public struct EnemySnapshotData
+    {
+        // 敌人编号。
+        public long EnemyId;
+
+        // 敌人胶囊中心的世界坐标 X。
+        public float X;
+
+        // 敌人胶囊中心的世界坐标 Y。
+        public float Y;
+
+        // 敌人胶囊中心的世界坐标 Z。
+        public float Z;
+
+        // 水平朝向弧度。
+        public float Yaw;
+
+        // 当前血量。
+        public float Health;
+
+        // 敌人状态：0 待机、1 追击、2 攻击、3 死亡。
+        public uint State;
+    }
+
     // 一帧快照的独立副本与本地接收时间。
     public sealed class SnapshotFrame
     {
@@ -55,6 +80,9 @@ namespace FPSGame.Client
 
         // 当前帧包含的玩家列表。
         public PlayerSnapshotData[] Players;
+
+        // 当前帧包含的敌人列表，包含尸体阶段。
+        public EnemySnapshotData[] Enemies;
     }
 
     // 保存客户端收到的快照历史，供预测回滚与后续远端插值使用。
@@ -107,12 +135,29 @@ namespace FPSGame.Client
                 };
             }
 
+            var enemies = new EnemySnapshotData[message.Enemies.Count];
+            for (var index = 0; index < enemies.Length; index++)
+            {
+                var source = message.Enemies[index];
+                enemies[index] = new EnemySnapshotData
+                {
+                    EnemyId = source.EnemyId,
+                    X = source.X,
+                    Y = source.Y,
+                    Z = source.Z,
+                    Yaw = source.Yaw,
+                    Health = source.Health,
+                    State = source.State
+                };
+            }
+
             var frame = new SnapshotFrame
             {
                 ServerTick = message.ServerTick,
                 LastAckInput = message.LastAckInput,
                 ReceiveTime = receiveTime,
-                Players = players
+                Players = players,
+                Enemies = enemies
             };
             frames.Add(frame);
 
@@ -221,6 +266,115 @@ namespace FPSGame.Client
             }
 
             sample = default;
+            return false;
+        }
+
+        // 按渲染时刻采样指定敌人：相邻两帧按本地接收时间插值位置与朝向，状态变化或单帧出现时直接取对应帧。
+        public bool TrySampleEnemy(long enemyId, double renderTime, out EnemySnapshotData sample)
+        {
+            if (frames.Count == 0)
+            {
+                sample = default;
+                return false;
+            }
+
+            // 渲染时刻不晚于最早一帧或队列只有一帧时，直接返回最早一帧中该敌人的数据，不做外推。
+            var earliest = frames[0];
+            if (frames.Count == 1 || renderTime <= earliest.ReceiveTime)
+            {
+                return TryFindEnemy(earliest, enemyId, out sample);
+            }
+
+            // 渲染时刻不早于最新一帧时，返回最新一帧中该敌人的数据，不做外推。
+            var latest = frames[frames.Count - 1];
+            if (renderTime >= latest.ReceiveTime)
+            {
+                return TryFindEnemy(latest, enemyId, out sample);
+            }
+
+            // 从队尾向前找到渲染时刻落入的相邻帧区间，older 不晚于渲染时刻，newer 晚于渲染时刻。
+            var newerIndex = frames.Count - 1;
+            while (newerIndex > 0 && frames[newerIndex - 1].ReceiveTime > renderTime)
+            {
+                newerIndex--;
+            }
+
+            var older = frames[newerIndex - 1];
+            var newer = frames[newerIndex];
+            var hasOlder = TryFindEnemy(older, enemyId, out var olderEnemy);
+            var hasNewer = TryFindEnemy(newer, enemyId, out var newerEnemy);
+
+            // 两帧都包含该敌人时按接收时间比例插值，离散字段取较新一帧。
+            if (hasOlder && hasNewer)
+            {
+                // 状态变化（尤其进入死亡）时直接使用较新帧，避免尸体跨状态插值。
+                if (olderEnemy.State != newerEnemy.State)
+                {
+                    sample = newerEnemy;
+                    return true;
+                }
+
+                var duration = newer.ReceiveTime - older.ReceiveTime;
+                var alpha = duration > 0.0 ? (float)((renderTime - older.ReceiveTime) / duration) : 1f;
+                if (alpha < 0f)
+                {
+                    alpha = 0f;
+                }
+                else if (alpha > 1f)
+                {
+                    alpha = 1f;
+                }
+
+                // 水平朝向用最短角差值插值后再归一化到 -PI 到 PI。
+                var yawDelta = ShortestAngleDelta(olderEnemy.Yaw, newerEnemy.Yaw);
+                sample = new EnemySnapshotData
+                {
+                    EnemyId = newerEnemy.EnemyId,
+                    X = olderEnemy.X + (newerEnemy.X - olderEnemy.X) * alpha,
+                    Y = olderEnemy.Y + (newerEnemy.Y - olderEnemy.Y) * alpha,
+                    Z = olderEnemy.Z + (newerEnemy.Z - olderEnemy.Z) * alpha,
+                    Yaw = NormalizeAngle(olderEnemy.Yaw + yawDelta * alpha),
+                    Health = newerEnemy.Health,
+                    State = newerEnemy.State
+                };
+                return true;
+            }
+
+            // 敌人只在较新帧出现时使用较新帧数据，属于快照真实位置而不是外推。
+            if (hasNewer)
+            {
+                sample = newerEnemy;
+                return true;
+            }
+
+            // 敌人只在较旧帧出现时使用较旧帧数据，等待视图在快照缺帧时移除。
+            if (hasOlder)
+            {
+                sample = olderEnemy;
+                return true;
+            }
+
+            sample = default;
+            return false;
+        }
+
+        // 在一帧快照的敌人列表中查找指定敌人。
+        public static bool TryFindEnemy(SnapshotFrame frame, long enemyId, out EnemySnapshotData enemy)
+        {
+            if (frame != null && frame.Enemies != null)
+            {
+                var enemies = frame.Enemies;
+                for (var index = 0; index < enemies.Length; index++)
+                {
+                    if (enemies[index].EnemyId == enemyId)
+                    {
+                        enemy = enemies[index];
+                        return true;
+                    }
+                }
+            }
+
+            enemy = default;
             return false;
         }
 

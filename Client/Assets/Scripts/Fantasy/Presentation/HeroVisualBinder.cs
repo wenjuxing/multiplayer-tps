@@ -70,7 +70,7 @@ namespace FPSGame.Client
         public Transform Muzzle => muzzle;
 
         // 使用共享资源装配指定英雄，失败时记录错误日志并释放已创建的对象。
-        public HeroVisualBinder(HeroAssetLoader assets, HeroConfig hero, string rootName, float x, float y, float z, float yaw)
+        public HeroVisualBinder(CharacterAssetLoader assets, HeroConfig hero, string rootName, float x, float y, float z, float yaw)
         {
             heroId = hero.HeroId;
 

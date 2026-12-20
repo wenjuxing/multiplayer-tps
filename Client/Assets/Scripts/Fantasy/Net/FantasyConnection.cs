@@ -31,6 +31,9 @@ namespace FPSGame.Client
         // 收到并写入缓冲的新快照通知，参数为独立副本而不是池化消息
         public event Action<SnapshotFrame> SnapshotReceived;
 
+        // 收到敌人受击、死亡与攻击事件的通知，参数为敌人编号与事件类型
+        public event Action<long, uint> EnemyEventReceived;
+
         // 断线通知，参数为断开原因
         public event Action<SessionDisconnectReason> Disconnected;
 
@@ -62,9 +65,10 @@ namespace FPSGame.Client
             Account = AccountRules.NormalizeUsername(account);
             Debug.Log($"[Login] success playerId={PlayerId} heroId={HeroId} account={Account}");
 
-            // 登录成功后开始接收服务端推送的快照
+            // 登录成功后开始接收服务端推送的快照与敌人事件
             Snapshots = new SnapshotBuffer();
             session.On<G2C_Snapshot>(HandleSnapshot);
+            session.On<G2C_EnemyEvent>(HandleEnemyEvent);
             return true;
         }
 
@@ -81,6 +85,17 @@ namespace FPSGame.Client
             {
                 SnapshotReceived?.Invoke(Snapshots.Latest);
             }
+        }
+
+        // 把敌人事件转发给表现层，忽略旧连接残留的回调
+        private void HandleEnemyEvent(Session session, G2C_EnemyEvent message)
+        {
+            if (Session != session)
+            {
+                return;
+            }
+
+            EnemyEventReceived?.Invoke(message.EnemyId, message.EventType);
         }
 
         // 记录断线原因、清空失效连接与快照并通知外部
@@ -117,6 +132,7 @@ namespace FPSGame.Client
                 Snapshots.Clear();
             }
 
+            Session.Off<G2C_EnemyEvent>(HandleEnemyEvent);
             Session.Disconnected -= HandleDisconnected;
             Session.Dispose();
             Session = null;

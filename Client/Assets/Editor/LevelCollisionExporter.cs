@@ -69,19 +69,21 @@ public static class LevelCollisionExporter
         AssetDatabase.Refresh();
 
         Debug.Log($"[Level] exported {data.scene}: boxes={data.boxes.Count} capsules={data.capsules.Count} " +
+                  $"enemySpawns={data.enemySpawns.Count} " +
                   $"spawn=({data.spawn.x:0.###},{data.spawn.y:0.###},{data.spawn.z:0.###})\n" +
                   $"  client={clientPath}\n  server={serverPath}");
         return true;
     }
 
-    // 从场景收集出生点和静态碰撞体。
+    // 从场景收集出生点、静态碰撞体与敌人刷新点。
     private static LevelData CollectLevelData(Scene scene)
     {
         var data = new LevelData
         {
             scene = scene.name,
             boxes = new List<BoxData>(),
-            capsules = new List<CapsuleData>()
+            capsules = new List<CapsuleData>(),
+            enemySpawns = new List<EnemySpawnData>()
         };
 
         // 出生点优先使用名为 Spawn 的 Transform，找不到时退回默认值。
@@ -126,6 +128,32 @@ public static class LevelCollisionExporter
                     }
                     break;
             }
+        }
+
+        // 收集场景中的敌人刷新点，按层级路径排序保证重复导出结果稳定。
+        var spawnTransforms = new List<Transform>();
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            foreach (var transform in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (transform.gameObject.activeInHierarchy && transform.GetComponent<EnemySpawnPoint>() != null)
+                {
+                    spawnTransforms.Add(transform);
+                }
+            }
+        }
+        spawnTransforms.Sort((left, right) => string.CompareOrdinal(GetHierarchyPath(left), GetHierarchyPath(right)));
+        foreach (var transform in spawnTransforms)
+        {
+            var spawnPoint = transform.GetComponent<EnemySpawnPoint>();
+            var enemySpawnPosition = transform.position;
+            data.enemySpawns.Add(new EnemySpawnData
+            {
+                enemyId = spawnPoint.EnemyId,
+                x = enemySpawnPosition.x,
+                y = enemySpawnPosition.y,
+                z = enemySpawnPosition.z
+            });
         }
 
         return data;

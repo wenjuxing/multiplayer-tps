@@ -130,6 +130,14 @@ namespace Fantasy
                 }
                 Players.Clear();
             }
+            if (Enemies != null)
+            {
+                foreach (var item in Enemies)
+                {
+                    item?.Dispose();
+                }
+                Enemies.Clear();
+            }
             AutoReturn = true;
             ObjectPool<G2C_Snapshot>.Return(this);
         }
@@ -151,6 +159,138 @@ namespace Fantasy
         /// </summary>
         [ProtoMember(3)]
         public List<PlayerSnapshot> Players { get; set; } = new();
+
+        /// <summary>
+        /// 当前敌人，包含尸体阶段
+        /// </summary>
+        [ProtoMember(4)]
+        public List<EnemySnapshot> Enemies { get; set; } = new();
+    }
+
+    /// <summary>
+    /// 快照中的单个敌人状态，只能作为字段使用
+    /// </summary>
+    [ProtoContract]
+    public sealed partial class EnemySnapshot : IDisposable, IObjectPool
+    {
+        [ProtoIgnore]
+        public bool IsRented { get; set; }
+
+        public static EnemySnapshot Create()
+        {
+            var message = ObjectPool<EnemySnapshot>.Rent();
+            return message;
+        }
+
+        public void Dispose()
+        {
+            if (!IsRented)
+            {
+                return;
+            }
+
+            EnemyId = default;
+            X = default;
+            Y = default;
+            Z = default;
+            Yaw = default;
+            Health = default;
+            State = default;
+            ObjectPool<EnemySnapshot>.Return(this);
+        }
+
+        /// <summary>
+        /// 敌人编号
+        /// </summary>
+        [ProtoMember(1)]
+        public long EnemyId { get; set; }
+
+        /// <summary>
+        /// 世界坐标 X
+        /// </summary>
+        [ProtoMember(2)]
+        public float X { get; set; }
+
+        /// <summary>
+        /// 世界坐标 Y
+        /// </summary>
+        [ProtoMember(3)]
+        public float Y { get; set; }
+
+        /// <summary>
+        /// 世界坐标 Z
+        /// </summary>
+        [ProtoMember(4)]
+        public float Z { get; set; }
+
+        /// <summary>
+        /// 水平朝向
+        /// </summary>
+        [ProtoMember(5)]
+        public float Yaw { get; set; }
+
+        /// <summary>
+        /// 当前血量
+        /// </summary>
+        [ProtoMember(6)]
+        public float Health { get; set; }
+
+        /// <summary>
+        /// 0 待机、1 追击、2 攻击、3 死亡
+        /// </summary>
+        [ProtoMember(7)]
+        public uint State { get; set; }
+    }
+
+    /// <summary>
+    /// 敌人受击、死亡与攻击事件，由服务端广播给已登录客户端
+    /// </summary>
+    [ProtoContract]
+    [NetworkProtocol]
+    public sealed partial class G2C_EnemyEvent : IMessage
+    {
+        [ProtoIgnore]
+        public bool IsRented { get; set; }
+
+        [ProtoIgnore]
+        public bool AutoReturn { get; private set; } = true;
+
+        public static G2C_EnemyEvent Create(bool autoReturn = true)
+        {
+            var message = ObjectPool<G2C_EnemyEvent>.Rent();
+            message.AutoReturn = autoReturn;
+            return message;
+        }
+
+        public uint OpCode()
+        {
+            return OuterOpcode.G2C_EnemyEvent;
+        }
+
+        public void Dispose()
+        {
+            if (!IsRented)
+            {
+                return;
+            }
+
+            EnemyId = default;
+            EventType = default;
+            AutoReturn = true;
+            ObjectPool<G2C_EnemyEvent>.Return(this);
+        }
+
+        /// <summary>
+        /// 敌人编号
+        /// </summary>
+        [ProtoMember(1)]
+        public long EnemyId { get; set; }
+
+        /// <summary>
+        /// 1 受击、2 死亡、3 攻击
+        /// </summary>
+        [ProtoMember(2)]
+        public uint EventType { get; set; }
     }
 
     /// <summary>
@@ -392,13 +532,13 @@ namespace Fantasy
         public uint ErrorCode { get; set; }
 
         /// <summary>
-        /// 0 未命中，1 命中玩家，2 命中场景
+        /// 0 未命中，1 命中玩家，2 命中场景，3 命中敌人
         /// </summary>
         [ProtoMember(1)]
         public uint Hit { get; set; }
 
         /// <summary>
-        /// 命中玩家编号，未命中玩家时为 0
+        /// 命中玩家或敌人编号，未命中目标时为 0
         /// </summary>
         [ProtoMember(2)]
         public long TargetId { get; set; }

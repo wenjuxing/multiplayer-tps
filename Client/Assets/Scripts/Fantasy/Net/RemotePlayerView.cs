@@ -18,7 +18,7 @@ namespace FPSGame.Client
         private HeroVisualBinder binder;
 
         // 使用共享角色资源创建指定玩家的角色视图。
-        public RemotePlayerView(long playerId, HeroAssetLoader assets, HeroConfig hero, float x, float y, float z, float yaw)
+        public RemotePlayerView(long playerId, CharacterAssetLoader assets, HeroConfig hero, float x, float y, float z, float yaw)
         {
             PlayerId = playerId;
             binder = new HeroVisualBinder(assets, hero, $"RemoteHero_{playerId}", x, y, z, yaw);

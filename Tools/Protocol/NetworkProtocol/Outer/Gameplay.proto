@@ -17,6 +17,26 @@ message G2C_Snapshot // IMessage
     uint32 ServerTick = 1;               /// 服务端逻辑 tick
     uint32 LastAckInput = 2;             /// 接收者最后被应用的输入序号
     repeated PlayerSnapshot Players = 3; /// 当前存活玩家
+    repeated EnemySnapshot Enemies = 4;  /// 当前敌人，包含尸体阶段
+}
+
+/// 快照中的单个敌人状态，只能作为字段使用
+message EnemySnapshot
+{
+    int64 EnemyId = 1;  /// 敌人编号
+    float X = 2;        /// 世界坐标 X
+    float Y = 3;        /// 世界坐标 Y
+    float Z = 4;        /// 世界坐标 Z
+    float Yaw = 5;      /// 水平朝向
+    float Health = 6;   /// 当前血量
+    uint32 State = 7;   /// 0 待机、1 追击、2 攻击、3 死亡
+}
+
+/// 敌人受击、死亡与攻击事件，由服务端广播给已登录客户端
+message G2C_EnemyEvent // IMessage
+{
+    int64 EnemyId = 1;    /// 敌人编号
+    uint32 EventType = 2; /// 1 受击、2 死亡、3 攻击
 }
 
 /// 快照中的单个玩家状态，只能作为字段使用
@@ -50,8 +70,8 @@ message C2G_FireRequest // IRequest,G2C_FireResponse
 /// 开火结果，命中类型与命中点由服务端计算
 message G2C_FireResponse // IResponse
 {
-    uint32 Hit = 1;       /// 0 未命中，1 命中玩家，2 命中场景
-    int64 TargetId = 2;   /// 命中玩家编号，未命中玩家时为 0
+    uint32 Hit = 1;       /// 0 未命中，1 命中玩家，2 命中场景，3 命中敌人
+    int64 TargetId = 2;   /// 命中玩家或敌人编号，未命中目标时为 0
     float HitX = 3;       /// 命中点 X
     float HitY = 4;       /// 命中点 Y
     float HitZ = 5;       /// 命中点 Z

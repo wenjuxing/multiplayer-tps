@@ -58,15 +58,16 @@ namespace FPSGame.Server.World
             }
 
             var collision = CollisionWorld.FromLevel(data);
-            var simulation = new WorldSimulation(collision);
+            var simulation = new WorldSimulation(collision, data.enemySpawns);
             Simulation = simulation;
             Accounts = AccountServiceFactory.CreateFromEnvironment();
             lastLogicPollSeconds = logicClock.Elapsed.TotalSeconds;
             logicAccumulatorSeconds = 0.0;
             logicTimerId = scene.TimerScheduler.RepeatedTimer(LogicPollIntervalMs, UpdateLogic);
             snapshotTimerId = scene.TimerScheduler.RepeatedTimer(SnapshotIntervalMs, simulation.TickSnapshot);
+            var enemySpawnCount = data.enemySpawns != null ? data.enemySpawns.Count : 0;
             Log.Info($"[World] simulation started boxes={collision.BoxCount} capsules={collision.CapsuleCount} " +
-                     $"logic={GameConstants.TickRate}Hz snapshot={SnapshotIntervalMs}ms");
+                     $"enemySpawns={enemySpawnCount} logic={GameConstants.TickRate}Hz snapshot={SnapshotIntervalMs}ms");
             await FTask.CompletedTask;
         }
 

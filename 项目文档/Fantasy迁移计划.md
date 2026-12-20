@@ -49,7 +49,7 @@
 | T11 | P3 | 客户端开火表现与命中反馈 | T10 | [x] |
 | T12 | P3 | 角色外观与武器数值迁移 | T06, T10 | [x] |
 | T13 | P4 | 账号登录迁移（MySQL） | T06 | [x] |
-| T14 | P4 | 敌人与 AI 迁移 | T10, T12 | [ ] |
+| T14 | P4 | 敌人与 AI 迁移 | T10, T12 | [x] |
 | T15 | P4 | Fantasy 主场景完整对局 | T09, T11, T12, T13, T14 | [ ] |
 | T16 | P4 | 移除旧 Mirror 业务代码与场景引用 | T15 | [ ] |
 | T17 | P4 | 删除 Mirror 框架并全量回归 | T16 | [ ] |
@@ -758,6 +758,8 @@ try {
 
 ## T14 敌人与 AI 迁移
 
+> **OpenSpec 变更：** `openspec/changes/migrate-enemy-ai/`
+
 **目标：** 敌人由服务端生成、寻路与攻击，客户端只收快照与表现事件。
 
 **改动文件：**
@@ -772,11 +774,11 @@ try {
 
 **步骤：**
 
-- [ ] 服务端按关卡刷新点生成敌人，使用路径点 + 直线/简单避障移动，不依赖 NavMesh。
-- [ ] 敌人 30 Hz 更新：检测玩家距离 → 追击 → 进入攻击距离后按间隔造成伤害；死亡后移除并广播事件。
-- [ ] 快照写入敌人列表；客户端复用视图管理，按 `State` 播放动画/表现。
-- [ ] 玩家射击对敌人生效，敌人受击/死亡事件驱动客户端特效。
-- [ ] 敌人数量和刷新间隔写成配置常量，便于后续调参。
+- [x] 服务端按关卡刷新点生成敌人，使用路径点 + 直线/简单避障移动，不依赖 NavMesh。
+- [x] 敌人 30 Hz 更新：检测玩家距离 → 追击 → 进入攻击距离后按间隔造成伤害；死亡后移除并广播事件。
+- [x] 快照写入敌人列表；客户端复用视图管理，按 `State` 播放动画/表现。
+- [x] 玩家射击对敌人生效，敌人受击/死亡事件驱动客户端特效。
+- [x] 敌人数量和刷新间隔写成配置常量，便于后续调参。
 
 **验证：**
 - 进入游戏看到敌人，靠近后被追击、攻击掉血；击杀后敌人消失并播放死亡表现。
@@ -786,6 +788,8 @@ try {
 **提交：** `feat(ai): 迁移敌人与服务端 AI`
 
 **完成标准：** 敌人逻辑完全在服务端，客户端只做表现。
+
+**执行记录（2026-12-20）：** 已完成 T14 代码实现与编译/启动检查，Unity 重建资源包及手工验收待用户执行。按用户决定：关卡数据通过扩展导出获取刷新点（`Shared/Runtime/Level/LevelData.cs` 新增 `enemySpawns`/`EnemySpawnData`，`LevelCollisionExporter` 收集场景中激活的 `EnemySpawnPoint` 并按层级路径排序，两端 `TestScene.json` 同步加入 `enemy_01` 刷新点 `(0.86128, 0, 1.67986)`）；敌人数值沿用 `enemy_01` 预制体序列化值。新增 `Shared/Runtime/Config/EnemyConfig.cs`（`MaxHealth=100`、`MoveSpeed=2`、`DetectionRadius=5`、`ChaseRadius=10`、`AttackRange=1.5`、`AttackCooldown=1`、`AttackDamage=1`、`CorpseLifetime=3`、`PatrolRadius=2`、`PatrolWait=2.5`、`MaxAliveEnemies=5`、`SpawnInterval=5`、命中胶囊 `EnemyRadius=0.4`/`EnemyHeight=1.8`；巡逻半径由旧 12 米收窄以留在 10×10 测试平台，命中胶囊放大以匹配玩家水平射击高度）与 `Shared/Runtime/AI/EnemyStateType.cs`、`EnemyEventType.cs`。协议 `Gameplay.proto` 为 `G2C_Snapshot` 增加 `repeated EnemySnapshot Enemies = 4`，新增 `EnemySnapshot`（字段 1–7）与 `G2C_EnemyEvent`（`IMessage`，字段 1–2），`G2C_FireResponse.Hit` 增加 `3=命中敌人`；运行 `Tools/Protocol/export.ps1` 重新导出两端 `Generated/**`，`Outer.Cache` 新增 `G2C_EnemyEvent=8398611`，其余已有 OpCode 保持不变。服务端新增 `Server/Game.Server/AI/EnemyState.cs`、`EnemySpawner.cs`、`MeleeEnemyAI.cs`：开局立即生成 1 名敌人并按 `SpawnInterval` 轮换刷新点补充（上限 `MaxAliveEnemies`、未知类型警告跳过）、`CorpseLifetime` 后移除尸体、四角路径点待机巡逻、侦测/追击/攻击状态机、水平直线移动 + 射线探测受阻时按 ±45°/±90° 侧向绕行 + `CollisionWorld.Resolve` 碰撞推出，日志输出 `[Enemy] spawn/hit/attack/death/remove`；`GameSceneLifecycle` 传入关卡刷新点并在启动日志增加 `enemySpawns` 数量；`HitDetection.Cast` 增加未死亡敌人胶囊并按最近命中返回 `Hit=3`/`TargetId=EnemyId`；`WorldSimulation` 每 tick 更新敌人、快照写入 `Enemies`（含尸体）并更新字节估算、`HandleFire` 结算敌人扣血并广播受击/死亡事件、`ApplyEnemyAttack` 对玩家扣血并在归零时沿用 3 秒复活规则、`BroadcastEnemyEvent` 为每个已登录且未释放 Session 单独创建并发送 `G2C_EnemyEvent` 后 `Dispose`。客户端用 `git mv` 将 `EnemyCatalog.cs`（含 `.meta`，保留 GUID）迁入 `Fantasy/Characters`，`Animations/EnemyAnims.meta` 的 `assetBundleName` 设为 `enemys`，`HeroAssetLoader` 用 `git mv` 更名为 `CharacterAssetLoader`（保留 `.meta`）并加载 `enemys` 包、`EnemyCatalog` 与 `enemy_01` 动画控制器；新增 `EnemyVisualBinder` 与 `RemoteEnemyView`，复用 `EntityViewManager` 管理敌人视图（未知编号创建、快照消失立即销毁、`TrySampleEnemy` 按 120 ms 缓冲插值且状态变化取较新帧、`HandleEnemyEvent` 分派攻击动画与受击/死亡特效）；`ShotEffects` 增加敌人受击/死亡事件特效与清理；`FantasyConnection` 登录后 `On<G2C_EnemyEvent>`、释放时 `Off` 并暴露 `EnemyEventReceived`；`CombatInput` 处理 `Hit=3` 命中敌人反馈；`FantasyBootstrap` 接入事件转发与清理。验证：`dotnet build Server/FPSGame.Server.sln` 0 警告 0 错误；`rg "UnityEngine" Server/`、`rg "UnityEngine|NavMesh|Mirror" Server/Game.Server/AI`、`rg "UnityEngine|UnityEditor|Fantasy" Shared/Runtime/Config Shared/Runtime/AI`、`rg "HeroAssetLoader" Client/Assets/Scripts/Fantasy` 均无匹配；设置 `FPSGAME_MYSQL`（从本地 `db_connection.txt` 读取，不输出值）启动服务端，日志含 `[Enemy] spawn enemy=1 type=enemy_01 pos=(0.861,0.95,1.68)`、`[World] simulation started boxes=1 capsules=0 enemySpawns=1 logic=30Hz snapshot=50ms`、`Process:1 Startup Complete SceneCount=1`，运行 7 秒后出现第二名敌人 `[Enemy] spawn enemy=2`，UDP 20000 监听且退出后释放，日志不含连接串或口令；离线 Roslyn 编译 `FPSGame.Shared`、`FPSGame.Client.Fantasy`、`Assembly-CSharp`、`Assembly-CSharp-Editor` 均 0 错误（仅既有 CS0649 等旧脚本警告）。未新增自动化测试；Unity 编译、`Tools > Build AssetBundles` 重建 `enemys` 包（确认包含 `enemy_01` 控制器与 `FPSGame.Client.Fantasy::EnemyDefinition`）及手工验收待用户执行。提交：`feat(ai): 迁移敌人与服务端 AI`。
 
 ---
 

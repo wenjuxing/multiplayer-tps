@@ -19,5 +19,13 @@
             "qw": 1.0
         }
     ],
-    "capsules": []
+    "capsules": [],
+    "enemySpawns": [
+        {
+            "enemyId": "enemy_01",
+            "x": 0.86128,
+            "y": 0.0,
+            "z": 1.67986
+        }
+    ]
 }

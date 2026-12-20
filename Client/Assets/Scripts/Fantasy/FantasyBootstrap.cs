@@ -50,8 +50,8 @@ namespace FPSGame.Client
         // 本地血量与死亡倒计时 HUD
         private HealthHUD healthHUD;
 
-        // 角色外观资源加载器，会话期间持有角色、武器与动画包
-        private HeroAssetLoader heroAssets;
+        // 角色与敌人外观资源加载器，会话期间持有角色、敌人、武器与动画包
+        private CharacterAssetLoader characterAssets;
 
         // 本地玩家角色外观绑定器，替换原胶囊表现
         private HeroVisualBinder localHero;
@@ -190,12 +190,12 @@ namespace FPSGame.Client
                 return;
             }
 
-            // 读取关卡后先加载角色外观资源，失败时保持连接但不初始化角色与预测
-            heroAssets = new HeroAssetLoader();
-            if (!heroAssets.Load())
+            // 读取关卡后先加载角色与敌人资源，失败时保持连接但不初始化角色与预测
+            characterAssets = new CharacterAssetLoader();
+            if (!characterAssets.Load())
             {
-                heroAssets.Dispose();
-                heroAssets = null;
+                characterAssets.Dispose();
+                characterAssets = null;
                 return;
             }
 
@@ -214,7 +214,7 @@ namespace FPSGame.Client
             }
 
             // 用角色与武器外观替换原胶囊表现，装配失败时清理已创建的表现对象
-            localHero = new HeroVisualBinder(heroAssets, heroConfig, "LocalHero",
+            localHero = new HeroVisualBinder(characterAssets, heroConfig, "LocalHero",
                 predictedPlayer.Position.X, predictedPlayer.Position.Y, predictedPlayer.Position.Z, predictedPlayer.Yaw);
             if (!localHero.IsValid)
             {
@@ -225,8 +225,9 @@ namespace FPSGame.Client
             // 开火输入复用同一套特效、命中标记与本地角色枪口
             inputSampler = new InputSampler(connection, predictedPlayer);
             combatInput = new CombatInput(connection, predictedPlayer, shotEffects, hitMarkerUI, localHero);
-            entityViewManager = new EntityViewManager(heroAssets);
+            entityViewManager = new EntityViewManager(characterAssets);
             connection.SnapshotReceived += HandleSnapshot;
+            connection.EnemyEventReceived += HandleEnemyEvent;
 
             followCamera = Camera.main;
 
@@ -248,6 +249,12 @@ namespace FPSGame.Client
             {
                 entityViewManager.Apply(frame, connection.PlayerId);
             }
+        }
+
+        // 收到服务端敌人事件后交给视图管理器触发攻击动画或受击、死亡特效
+        private void HandleEnemyEvent(long enemyId, uint eventType)
+        {
+            entityViewManager?.HandleEnemyEvent(enemyId, eventType, shotEffects);
         }
 
         // 服务端断开时清理本地玩家与输入
@@ -309,6 +316,7 @@ namespace FPSGame.Client
             if (connection != null)
             {
                 connection.SnapshotReceived -= HandleSnapshot;
+                connection.EnemyEventReceived -= HandleEnemyEvent;
             }
 
             // 立即销毁全部特效对象、材质与音源，并隐藏 HUD 与准星
@@ -343,10 +351,10 @@ namespace FPSGame.Client
                 localHero = null;
             }
 
-            if (heroAssets != null)
+            if (characterAssets != null)
             {
-                heroAssets.Dispose();
-                heroAssets = null;
+                characterAssets.Dispose();
+                characterAssets = null;
             }
 
             inputSampler = null;

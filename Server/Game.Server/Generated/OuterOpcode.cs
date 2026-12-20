@@ -11,6 +11,8 @@ namespace Fantasy
 
         public const uint C2G_PlayerInput = 8398609;
 
+        public const uint G2C_EnemyEvent = 8398611;
+
         public const uint G2C_FireResponse = 25175826;
 
         public const uint G2C_LoginResponse = 25175825;
