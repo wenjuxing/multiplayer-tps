@@ -6,12 +6,12 @@
 
 - 多人联机 FPS：Unity 6（`6000.3.6f1`）客户端（`Client/`）+ .NET 10（`net10.0`）纯 C# 服务端（`Server/Game.Server`），使用 Fantasy-Next `1.0.5` 和 KCP。
 - 双端共享纯 C# 代码在 `Shared/Runtime`（Unity 包 `com.fpsgame.shared`，服务端直接编译同一份源码）。协议单一来源 `Tools/Protocol`，由 `Tools/Protocol/export.ps1` 导出到两端 `Generated/`。
-- 正在从 Mirror 迁移到 Fantasy：旧链路（`Client/Assets/Scripts/{Net,Client,Server,GamePlay}` 与 `TestScene`）仍在，新链路（`Client/Assets/Scripts/Fantasy` + `Server/Game.Server`）已完成 T01–T14，T15 起待做。阶段细节见 [当前阶段约束](docs/agent/current-phase-constraints.md)。
+- 正在从 Mirror 迁移到 Fantasy：新链路（`Client/Assets/Scripts/Fantasy` + `Server/Game.Server`）已完成 T01–T15；旧 Mirror 业务代码与场景引用已在 T16 移除，仅保留 `Client/Assets/Mirror` 框架目录待 T17 删除。阶段细节见 [当前阶段约束](docs/agent/current-phase-constraints.md)。
 - 架构总览：[项目架构与模块介绍](docs/architecture-overview.md)。
 
 ## 快速开始
 
-- **编辑器**：用 Unity `6000.3.6f1` 打开 `Client/`，进入 `Client/Assets/Scenes/TestScene.unity` 按 Play；资源验证场景为 `ResTestDemo.unity`，Fantasy 调试场景为 `FantasyTest.unity`。
+- **编辑器**：用 Unity `6000.3.6f1` 打开 `Client/`，进入 `Client/Assets/Scenes/FantasyMain.unity` 按 Play；调试场景为 `FantasyTest.unity`，资源验证场景为 `ResTestDemo.unity`；`TestScene.unity` 已废弃，仅用于关卡数据导出。
 - **本地服务端**：双击根目录 `server.bat`（等价于 `dotnet run --project Server\Game.Server\Game.Server.csproj -c Debug`）；需要环境变量 `FPSGAME_MYSQL`，缺失时服务端仍可启动，但登录返回「服务暂不可用」。
 - **服务端构建**：`dotnet build Server/Game.Server`。
 - **AssetBundle**：Unity 菜单 `Tools > Build AssetBundles`，输出 `Client/Assets/StreamingAssets/PC/`。
@@ -51,9 +51,6 @@
 | [当前阶段约束](docs/agent/current-phase-constraints.md) | 涉及网络、服务端入口、场景或迁移任务时 |
 | [项目架构与模块介绍](docs/architecture-overview.md) | 找代码入口、加模块、确认模块依赖时 |
 | [AB包管理器](docs/asset-bundle-manager.md) | 改 AssetBundle 加载、缓存、引用计数时 |
-| [角色生成与运行时组装](docs/character-runtime-assembly.md) | 改角色或敌人的外观装配时 |
-| [事件中心](docs/event-center.md) | 接入或修改跨模块通知时 |
-| [AI行为树](docs/ai-behavior-tree.md)、[敌人系统设计](docs/enemy-system-design.md) | 改敌人 AI 或敌人系统时 |
 | [Fantasy迁移计划](docs/fantasy-migration-plan.md)、[Fantasy联机迁移方案](docs/fantasy-migration-design.md) | 执行迁移任务或改协议、同步设计时 |
 | [Tools/deploy/README.md](Tools/deploy/README.md) | 查部署参数和服务器目录约定时 |
 

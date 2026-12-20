@@ -51,7 +51,7 @@
 | T13 | P4 | 账号登录迁移（MySQL） | T06 | [x] |
 | T14 | P4 | 敌人与 AI 迁移 | T10, T12 | [x] |
 | T15 | P4 | Fantasy 主场景完整对局 | T09, T11, T12, T13, T14 | [x] |
-| T16 | P4 | 移除旧 Mirror 业务代码与场景引用 | T15 | [ ] |
+| T16 | P4 | 移除旧 Mirror 业务代码与场景引用 | T15 | [x] |
 | T17 | P4 | 删除 Mirror 框架并全量回归 | T16 | [ ] |
 | T18 | P5 | Linux 发布与部署流程 | T17 | [ ] |
 | T19 | P5 | 16 人性能基线与验收 | T18 | [ ] |
@@ -828,6 +828,8 @@ try {
 
 ## T16 移除旧 Mirror 业务代码与场景引用
 
+> **OpenSpec 变更：** `openspec/changes/remove-mirror-business-code/`
+
 **目标：** 删除旧客户端/服务端业务脚本对 Mirror 的依赖，保留 Mirror 框架目录以便回滚。
 
 **改动文件：**
@@ -837,10 +839,10 @@ try {
 
 **步骤：**
 
-- [ ] 用 `rg "Mirror|NetworkBehaviour|NetworkServer|NetworkClient|SyncVar|Command|ClientRpc" Client/Assets/Scripts Client/Assets/GameAssets Client/Assets/Resources` 列出全部引用。
-- [ ] 按引用清单逐个处理：新流程已覆盖的脚本删除；仍被新代码使用的纯逻辑（数值、装配、UI）移到 `Assets/Scripts/Fantasy` 或 `Shared` 后再删旧文件。
-- [ ] 从 `TestScene` 移除 `NetworkManager`、`NetworkManagerHUD`、`AccountAuthenticator` 等旧网络对象；若 `TestScene` 不再需要，保留但标记废弃，T17 再删。
-- [ ] 保持 `FantasyMain` 编译与运行通过；删除后每个提交点都可回滚。
+- [x] 用 `rg "Mirror|NetworkBehaviour|NetworkServer|NetworkClient|SyncVar|Command|ClientRpc" Client/Assets/Scripts Client/Assets/GameAssets Client/Assets/Resources` 列出全部引用。
+- [x] 按引用清单逐个处理：新流程已覆盖的脚本删除；仍被新代码使用的纯逻辑（数值、装配、UI）移到 `Assets/Scripts/Fantasy` 或 `Shared` 后再删旧文件。
+- [x] 从 `TestScene` 移除 `NetworkManager`、`NetworkManagerHUD`、`AccountAuthenticator` 等旧网络对象；若 `TestScene` 不再需要，保留但标记废弃，T17 再删。
+- [x] 保持 `FantasyMain` 编译与运行通过；删除后每个提交点都可回滚。
 
 **验证：**
 - `rg` 清单中的引用全部移除或迁移，Unity Console 无编译错误。
@@ -850,6 +852,8 @@ try {
 **提交：** `refactor: 移除业务代码对 Mirror 的依赖`
 
 **完成标准：** 新流程不依赖任何 Mirror 业务脚本，框架尚未删除。
+
+**执行记录（2026-12-21）：** 已完成 T16 与用户手动验证/回归。按用户决定（清理范围全部清理；出包面板移除 Mirror 地址功能并改指主场景）：删除 `Client/Assets/Scripts` 下 `Net/**`、`Client/**`（保留 `Resources/Demo/BundleDownloader.cs`）、`Server/**`（`EnemySpawnPoint` 迁出后其余全部）、`GamePlay/**`，以及旧 `Shared` 助手 `Characters/CharacterFactory.cs`、`Enemies/EnemyFactory.cs`、`Events/EventCenter.cs`、`Events/GameEvents.cs`、`Auth/AccountRules.cs`、`Config/WeaponStats.cs` 及对应 `.meta` 与空目录；删除 `Client/Assets/Resources/Prefabs` 下 `Player.prefab`、`enemy_01.prefab`、`test.prefab`、`Bullet.prefab` 及 `.meta`；保留 `Scripts/Shared/Assets/AssetBundleManager.cs`、`SingletonAutoMono.cs`、`BundleDownloader.cs` 与 `ResTestDemo`；`Client/Assets/Mirror/**` 框架目录未动。用 `git mv` 将 `EnemySpawnPoint.cs` 及 `.meta`（GUID `6e9d3b1f7a2c4e8890b4d6f8a0c2e4f7`）从 `Scripts/Server/AI` 迁到 `Client/Assets/Scripts/Fantasy/Level/`，Unity 生成 `Level.meta`；`LevelCollisionExporter` 未改。`FPSGameBuild.BootScenePath` 改为 `Assets/Scenes/FantasyMain.unity`，删除 `FPSGameBuildEnvironment.cs` 以及 `FPSGameBuildWindow` 的服务端地址区、运行时地址覆盖区、相关菜单与 `CustomAddressWindow`，移除 `SwitchAddressBeforeBuild`，保留客户端/服务端/双端出包、场景列表与进程/输出自检；`docs/Skills/build-and-release.md` 改写面板、场景列表与地址说明并注明远程发布第 4–10 节仍为旧 Mirror 流程待 T17/T18 更新（旧端口 `7777` 仅保留在标注待 T18 的章节），`docs/README.md` 常用入口去掉切地址。用户在 Unity 中清理并保存 `TestScene`（仅保留 `Plane`、`Main Camera`、`Directional Light` 与 `EnemySpawnPoint_enemy_01`，移除 `NetworkManager` 及其组件、`Canvas`、`EventSystem`、`NavMeshMgr`、`virtual_enemy`），`EditorBuildSettings` 保持 `FantasyMain`（启用、第一）、`FantasyTest`（启用）、`TestScene`（禁用）。文档：重写 `docs/architecture-overview.md` 为 Fantasy 架构并移除旧模块与死链，删除仅描述已删除旧模块的 `docs/event-center.md`、`docs/ai-behavior-tree.md`、`docs/enemy-system-design.md`、`docs/character-runtime-assembly.md`，更新根 `README.md` 与 `AGENTS.md` 概览/快速开始/专题索引。验证：离线 Roslyn 编译 `FPSGame.Shared`（11 源，0 错 0 警告）、`FPSGame.Client.Fantasy`（29 源，0 错，14 条既有序列化字段 CS0649 警告）、`Assembly-CSharp`（19 源，0 错，6 条既有警告）、`Assembly-CSharp-Editor`（6 源，0 错 0 警告）；Unity 导入编译 `Assembly-CSharp`、`Assembly-CSharp-Editor`、`FPSGame.Client.Fantasy` 更新且 Editor.log 无 `error CS`/Missing script/异常，生成 `Client/Assets/Scripts/Fantasy/Level.meta`（GUID `11ad137f9c522674d827a9bfc147a4a8`）；`rg` 检查 `Client/Assets/Scripts`、`Client/Assets/GameAssets`、`Client/Assets/Resources` 无 Mirror 网络符号匹配（`Client/Assets/Mirror` 仍在），`Client/Assets/Editor` 无 `Mirror|NetworkManager|NetworkAddressConfig|SwitchEnvironment|CustomAddressWindow|SwitchAddressBeforeBuild|serverAddr` 匹配；Unity 执行 `Tools/Fantasy/Export Level Collision` 输出 `[Level] exported TestScene: boxes=1 capsules=0 enemySpawns=1 spawn=(0,1,0)`，重新导出的 `enemySpawns` 坐标文本由 T14 的 `0.86128`/`1.67986` 变为 float 原值 `0.8612800240516663`/`1.67985999584198`（float32 数值等价，boxes/spawn 不变），为保持 T16 不修改关卡数据已将双端 `TestScene.json` 还原至 T14 版本（`git diff` 为空）；`dotnet build Server/Game.Server/Game.Server.csproj` 0 警告 0 错误（`Server/FPSGame.Server.sln` 工作区既有未提交修改会连带编译客户端工程并产生 5 条既有警告，未改动该文件），使用用户环境变量 `FPSGAME_MYSQL` 启动服务端，日志含 `Level TestScene loaded: boxes=1 capsules=0 spawn=(0,1,0)`、`[Enemy] spawn enemy=1 type=enemy_01 pos=(0.861,0.95,1.68)`、`[World] simulation started boxes=1 capsules=0 enemySpawns=1 logic=30Hz snapshot=50ms`、`Process:1 Startup Complete SceneCount:1`，UDP `127.0.0.1:20000` 监听且退出后释放，日志不含连接串，`git diff -- Server/Game.Server Shared/Runtime` 为空；通过出包面板构建 Windows 客户端成功（`[出包] Windows 客户端 出包完成。 用时 14.7s`），运行构建客户端 `Player.log` 含 `[Fantasy] Client started`、`[Login] success playerId=1 heroId=1001 account=123`、`[Hero] assets loaded ... bundles=5`、`[World] local player ready playerId=1 heroId=1001 spawn=(0,1,0) boxes=1 capsules=0`、命中敌人日志与 `[Fantasy] Disconnected: Local`，无未处理异常；本轮未重新在编辑器 Play 做完整对局手测（T16 未修改 `FPSGame.Client.Fantasy` 业务代码，完整对局沿用 T15 验收）。未新增自动化测试。提交：`refactor: 移除业务代码对 Mirror 的依赖`。
 
 ---
 

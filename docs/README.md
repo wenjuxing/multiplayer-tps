@@ -23,7 +23,7 @@
 
 ## 常用入口
 
-- **出包 / 切地址**：Unity 菜单 **Tools → FPSGame-Y1**（面板快捷键 **Ctrl+Shift+B**）
-  客户端打包 / 服务端打包 / 双端同时出包 / 切换本地·真实服地址 —— 详见
+- **出包**：Unity 菜单 **Tools → FPSGame-Y1**（面板快捷键 **Ctrl+Shift+B**）
+  客户端打包 / 服务端打包 / 双端同时出包 —— 详见
   [Skills/build-and-release.md](Skills/build-and-release.md) 第 2 节
 - **发布到腾讯云**：`Tools/deploy/deploy.ps1`（输出目录由上面的面板固定为 `Client\Build\LinuxServer`）

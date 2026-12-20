@@ -21,19 +21,13 @@ description: FPSGame-Y1 的 Unity 出包（Linux Server 服务端 / Windows 客�
 | Unity 版本 | **6000.3.6f1**（安装于 `D:\Class_Unity\6000.3.6f1`，Unity Hub 管理） |
 | 服务端构建平台 | Build Profiles → **Linux Server**；Scripting Backend **Mono** |
 | 客户端构建平台 | **仅 Windows**（本项目只做 PC 端，不出 Android / iOS） |
-| 场景列表 | **仅** `Client/Assets/Scenes/TestScene.unity`，必须排在第 0 位 |
+| 场景列表 | **启用** `Client/Assets/Scenes/FantasyMain.unity`（第 0 位）与 `Client/Assets/Scenes/FantasyTest.unity`；`TestScene.unity` 已废弃并禁用（仅用于关卡导出） |
 | 服务端输出目录 | `Client\Build\LinuxServer\`（`FPSGame-Y1.x86_64` + `FPSGame-Y1_Data\`） |
 | 客户端输出目录 | `Client\Build\WindowsClient\`（历史遗留：`ClientDemo\`、`ServerDemo\`） |
-| 服务器 | `ubuntu@43.142.103.57`（腾讯云轻量，Ubuntu） |
-| SSH 私钥 | `C:\Users\32808\.ssh\G1.pem`（**不要提交进 git**） |
-| 服务端部署路径 | `/opt/fpsgame`（软链）→ `/opt/fpsgame-<yyyyMMdd-HHmmss>` |
-| 服务 | systemd 单元 `fpsgame`；日志 `/var/log/fpsgame/server.log` |
-| 网络 | Mirror + **KcpTransport（UDP 7777）**；`networkAddress = 43.142.103.57` |
-| 防火墙 | 腾讯云控制台放行：TCP 22 / TCP 80 / UDP **7777** / ICMP；系统内 `ufw` 为 inactive |
-| 发布脚本 | `Tools/deploy/deploy.ps1`（Windows 运行） |
-| 远端脚本 / 单元 | `Tools/deploy/deploy-remote.sh`、`Tools/deploy/fpsgame.service` |
-| 出包 / 切地址工具 | Unity 菜单 **Tools → FPSGame-Y1**（`Client/Assets/Editor/Build/FPSGameBuildWindow.cs`），出包执行及场景地址配置位于同目录，面板快捷键 **Ctrl+Shift+B** |
-| 运行时地址覆盖 | `Client/Assets/Scripts/Net/Session/NetworkAddressConfig.cs`（已挂在 TestScene 的 NetworkManager 上） |
+| 服务端网络 | Fantasy-Next + KCP（UDP 20000）；本地服务端由根目录 `server.bat` 启动（读取 `FPSGAME_MYSQL`） |
+| 客户端地址 | Fantasy 客户端当前固定连接 `127.0.0.1:20000`（`FantasyBootstrap` 常量），客户端地址配置待后续部署任务补齐 |
+| 远程发布 | 仍沿用旧 Mirror 部署流程（见第 4–10 节，待 T17/T18 更新），T16 不涉及 |
+| 出包工具 | Unity 菜单 **Tools → FPSGame-Y1**（`Client/Assets/Editor/Build/FPSGameBuildWindow.cs`），出包执行位于同目录，面板快捷键 **Ctrl+Shift+B** |
 
 ---
 
@@ -43,60 +37,42 @@ description: FPSGame-Y1 的 Unity 出包（Linux Server 服务端 / Windows 客�
 
 ### 2.1 编辑器工具：Tools → FPSGame-Y1
 
-一个面板（**Ctrl+Shift+B**）覆盖四件事：
+一个面板（**Ctrl+Shift+B**）覆盖出包与自检：
 
 | 功能 | 位置 | 输出 / 行为 |
 |---|---|---|
 | 客户端打包 | 面板按钮 / 菜单 `打包客户端 (Windows)`（**Ctrl+Shift+C**） | `Client\Build\WindowsClient\FPSGame-Y1.exe`（StandaloneWindows64 / Player） |
 | 服务端打包 | 面板按钮 / 菜单 `打包服务端 (Linux Server)`（**Ctrl+Shift+S**） | `Client\Build\LinuxServer\FPSGame-Y1.x86_64`（StandaloneLinux64 / **Server** 子目标，Mono） |
 | 双端同时出包 | 面板按钮 / 菜单 `双端同时出包`（**Ctrl+Shift+D**） | 先服务端、后客户端，自动切构建平台，一次点完 |
-| 切换服务端地址 | 面板按钮 / 菜单 `切换到本地服务地址`、`切换到真实服务地址` | 直接改场景里 `NetworkManager.networkAddress`：本地 `127.0.0.1` / 真实 `43.142.103.57` |
 
 工具会自动处理出包前的老坑：
 
 - 检测本机残留的 `FPSGame-Y1` 进程并**一键结束**（避免 `另一个程序正在使用此文件`）；
-- 检查 Build Settings 里场景列表非空；
+- 检查 Build Settings 里场景列表非空，并显示当前启用的场景与启动场景（`FantasyMain`）；
 - 切换平台后**补设 Standalone 子目标**（否则服务端会出成普通客户端 —— 这是最容易踩的坑）；
 - 出包失败时把 `result / errors / warnings / 输出路径` 打进 Console。
 
-> ⚠️ **地址切换后必须 Ctrl+S 保存场景**，否则出包时带的还是旧地址。
-> 工具会提示，但不会替你保存（避免把其它未保存的改动一起写盘）。
+> 出包面板不包含服务端地址切换或运行时地址覆盖：Fantasy 客户端当前固定连接 `127.0.0.1:20000`，地址配置待后续部署任务补齐。
 
 ### 2.2 本地测试的四条路（按提效幅度排序）
 
 | 方式 | 怎么做 | 适合什么 |
 |---|---|---|
-| **编辑器内起服务端** | 直接在 Play 模式点 HUD 的 Host / Server，脚本改动 recompile 后 1~3 秒生效 | 服务端逻辑（AI、判定、生成）—— **完全不用出包** |
-| **ParrelSync 双开编辑器** | 主编辑器 Host，克隆编辑器 Client | 验证「别人看不到我」「同步不对」这类问题，官方推荐做法 |
-| **本地打包服务端** | Windows Server / Linux Server 出到本地，客户端连 `127.0.0.1` | 必须测打包产物、无编辑器环境时的行为 |
-| **出包后再测** | 走上面的工具出包 + `deploy.ps1` | 真机验证、给玩家更新 |
+| **编辑器直接 Play** | 双击 `server.bat` 启动本地 Fantasy 服务端，再用 Unity Play `FantasyMain` 并登录 | 客户端表现与联调 —— **完全不用出包** |
+| **编辑器调服务端** | 改服务端代码后重启 `server.bat`，编辑器客户端重连 | 服务端逻辑（AI、判定、生成） |
+| **本地打包客户端** | 用 Tools → FPSGame-Y1 出 Windows 客户端，连接本机 `127.0.0.1:20000` | 验证出包产物、无编辑器环境时的行为 |
+| **出包后再测** | 先走上面的工具出包，再按第 4 节发布（远程流程待 T17/T18 更新） | 真机验证、给玩家更新 |
 
-### 2.3 不想重新出包就换地址：运行时覆盖
+### 2.3 服务端地址与登录配置
 
-`NetworkAddressConfig` 已挂在 TestScene 的 NetworkManager 上，启动时按优先级覆盖地址：
-
-```
-1. 命令行      FPSGame-Y1.exe -serverAddr 127.0.0.1
-2. 环境变量    FPSGAME_SERVER_ADDR=127.0.0.1
-3. 配置文件    <persistentDataPath>\server_addr.txt
-4. 都没有      → 用场景里 NetworkManager 的地址
-```
-
-所以**同一份包既能连本地也能连生产**：
-
-```powershell
-# 连本地服务端
-.\Client\Build\WindowsClient\FPSGame-Y1.exe -serverAddr 127.0.0.1
-
-# 连腾讯云（不带参数就走场景地址）
-.\Client\Build\WindowsClient\FPSGame-Y1.exe
-```
+- Fantasy 客户端当前在 `FantasyBootstrap` 固定连接 `127.0.0.1:20000`，出包面板不再提供地址切换或运行时覆盖；客户端地址配置留待后续部署任务，届时再更新本节。
+- 本地服务端通过环境变量 `FPSGAME_MYSQL` 读取 MySQL 连接串；缺失时服务端仍可启动，但登录返回「服务暂不可用」。
 
 ### 2.4 顺手提效
 
-- 场景里 `editorAutoStart` 打开后，进 Play 自动起服务端，省掉每次手点 HUD；
 - 排障期勾 Development Build，正式包记得取消；
-- 只改服务端逻辑时**不要重出客户端**（见第 3、4 节的区别）。
+- 只改服务端逻辑时**不要重出客户端**（见第 3、4 节的区别）；
+- 若本地尚未生成角色资源包，先执行 `Tools > Build AssetBundles` 输出到 `Client/Assets/StreamingAssets/PC/`。
 
 ---
 
@@ -113,9 +89,11 @@ description: FPSGame-Y1 的 Unity 出包（Linux Server 服务端 / Windows 客�
    ```
 2. **输出目录固定走面板/脚本**：面板已把客户端固定到 `Client\Build\WindowsClient`、服务端固定到
    `Client\Build\LinuxServer`，不再手点目录框（选错会把 Windows/Linux 产物混在一起）。
-3. **确认场景列表**没被改：只有 `Scenes/TestScene`，序号 0（面板底部实时显示当前列表）。
+3. **确认场景列表**没被改：启用 `FantasyMain`（第 0 位）与 `FantasyTest`，`TestScene` 保持禁用（面板底部实时显示当前列表）。
 
 ---
+
+> ⚠️ **待 T17/T18 更新：** 第 4–10 节仍描述旧 Mirror 服务端的发布、回滚、验收与故障速查，Fantasy 服务端部署流程将在 T17/T18 改写；当前阶段只验证本地出包与运行。
 
 ## 4. 流程 A：只改了服务端逻辑（AI、判定、生成等）
 
@@ -200,8 +178,8 @@ ss -lunp | grep 7777
 | 改了同步代码后老客户端异常 | 客户端未同步更新 | 走流程 B |
 | 服务端进程"莫名消失" | 前台跑，会话断开被杀 | 一律用 systemd（已在用），不要前台跑 |
 | 出的服务端包其实是普通客户端 | 只切了平台没设 Standalone 子目标 | 用 Tools → FPSGame-Y1 面板出包（会自动补设 Server 子目标） |
-| 客户端连不上，但服务端看着正常 | 场景地址还是旧的 / 忘了 Ctrl+S | 面板切到真实地址后 **Ctrl+S 保存场景**再出包；或启动时加 `-serverAddr` |
-| 同一次会话里想连两台不同服务器 | 不想为换地址重新出包 | 出包后按 2.3 用 `-serverAddr` / 环境变量 / `server_addr.txt` 覆盖 |
+| 客户端连不上，但服务端看着正常 | Fantasy 客户端当前固定连 `127.0.0.1:20000`，本地服务端需配置 `FPSGAME_MYSQL` | 确认本地 `server.bat` 已启动并监听 UDP 20000；地址配置待后续部署任务补齐 |
+| 同一次会话里想连两台不同服务器 | 客户端地址配置尚未实现 | 待后续部署任务补齐后更新本节 |
 
 ---
 
@@ -217,9 +195,6 @@ ss -lunp | grep 7777
    ```
 5. 服务端不要放在 `/tmp`（系统会清理、重启会丢）；正式位置就是 `/opt/fpsgame-<时间戳>`。
 6. 出正式包时取消 **Development Build**（日志更干净、性能正常）；排障期可以勾上。
-7. **切换服务端地址后一定要 Ctrl+S 保存场景** —— 地址是场景数据，不保存就不会进包。
-   出包前用面板的「先切到：本地/真实」可以让工具替你切，但场景仍需你保存一次。
-8. 服务端地址**不要写死在代码里**；要临时改地址就用 `NetworkAddressConfig` 的三种运行时覆盖方式（见 2.3）。
 
 ---
 

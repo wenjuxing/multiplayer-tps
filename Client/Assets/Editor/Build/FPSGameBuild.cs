@@ -14,9 +14,6 @@ public class FPSGameBuildConfig
     // 是否生成调试用的开发构建
     public bool Development;
 
-    // 构建前要切换的服务器地址，空值时沿用当前地址
-    public string SwitchAddressBeforeBuild;
-
     // 构建成功后是否打开输出目录
     public bool RevealAfterBuild;
 
@@ -31,7 +28,7 @@ internal static class FPSGameBuild {
     internal const string ServerExeName = "FPSGame-Y1.x86_64";
     internal const string ClientOutputDir = "Build/WindowsClient";
     internal const string ClientExeName = "FPSGame-Y1.exe";
-    internal const string BootScenePath = "Assets/Scenes/TestScene.unity";
+    internal const string BootScenePath = "Assets/Scenes/FantasyMain.unity";
 
     // 检查和结束残留进程时使用相同的游戏进程名。
     private static readonly string[] GameProcessNames = { "FPSGame-Y1", "FPSGame_Y1" };
@@ -101,7 +98,7 @@ internal static class FPSGameBuild {
         return ok;
     }
 
-    // 检查编辑器、场景和输出文件占用，再按配置切换地址
+    // 检查编辑器、场景和输出文件占用
     private static bool PrepareShared(FPSGameBuildConfig cfg, string label)
     {
         // 播放、编译或导入期间跳过构建
@@ -122,7 +119,7 @@ internal static class FPSGameBuild {
         if (GetEnabledScenes().Length == 0)
         {
             EditorUtility.DisplayDialog("无法出包",
-                "Build Settings 里一个启用的场景都没有。\n请确认 Assets/Scenes/TestScene.unity 已勾选且排在第 0 位。", "好");
+                "Build Settings 里一个启用的场景都没有。\n请确认 Assets/Scenes/FantasyMain.unity 已勾选且排在第 0 位。", "好");
             return false;
         }
 
@@ -140,13 +137,6 @@ internal static class FPSGameBuild {
                 return false;
 
             KillGameProcesses();
-        }
-
-        // 按构建配置切换服务器地址，失败时中止构建
-        if (!string.IsNullOrEmpty(cfg.SwitchAddressBeforeBuild) &&
-            !FPSGameBuildEnvironment.SwitchEnvironment(cfg.SwitchAddressBeforeBuild, false)) {
-            Debug.LogWarning("[出包] 环境切换失败，已中止出包，避免打出连错地址的包。");
-            return false;
         }
 
         Debug.Log("[出包] 开始：" + label + " | Development=" + cfg.Development);
