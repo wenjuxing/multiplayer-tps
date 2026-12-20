@@ -8,11 +8,18 @@ using UnityEngine;
 
 namespace FPSGame.Client
 {
-    // 启动 Fantasy 客户端，连接本地开发服并驱动单玩家移动预测与简单表现
+    // 启动 Fantasy 客户端并驱动单场景内的登录、对局与断线重连状态流转
     public sealed class FantasyBootstrap : MonoBehaviour
     {
         // 关卡文件名，与服务端 Data/Levels 下的导出文件一致
         private const string LevelSceneName = "TestScene";
+
+        // 本地服务端地址与端口，与服务端 Fantasy.jsonc 的 KCP 端口一致
+        private const string ServerHost = "127.0.0.1";
+        private const int ServerPort = 20000;
+
+        // 登录成功但关卡或角色资源初始化失败时的提示文案
+        private const string WorldInitErrorText = "关卡或角色资源加载失败";
 
         // 第三人称相机相对胶囊中心的后上方偏移，使每个客户端都能看到本地胶囊，单位为米
         private static readonly Vector3 CameraOffset = new Vector3(0f, 1.6f, -3.8f);
@@ -23,11 +30,34 @@ namespace FPSGame.Client
         // 远端玩家插值缓冲时间，渲染时刻为当前本地时间减去该值，单位为秒
         private const float InterpolationDelaySeconds = 0.12f;
 
-        // 当前客户端连接，停止 Play 时关闭
+        // 主场景内的界面状态：登录、对局与断线
+        private enum UiState
+        {
+            Login,
+            InGame,
+            Disconnected
+        }
+
+        // 当前界面状态
+        private UiState state = UiState.Login;
+
+        // 当前客户端连接，断线后可复用重连，停止 Play 时关闭
         private FantasyConnection connection;
 
-        // 登录表单，登录成功后隐藏
+        // 登录表单，登录成功后隐藏，返回登录时重新显示
         private LoginForm loginForm;
+
+        // 断线覆盖层，断线后显示重连与返回登录按钮
+        private DisconnectOverlay disconnectOverlay;
+
+        // 最近一次成功登录的规范化账号，仅在内存中保存，用于重连与返回登录时预填
+        private string rememberedAccount = string.Empty;
+
+        // 最近一次成功登录的密码，仅在内存中保存用于手动重连，不写盘也不输出日志
+        private string rememberedPassword = string.Empty;
+
+        // 是否正在等待登录或重连响应，避免重复提交
+        private bool connecting;
 
         // 本地玩家的预测与回滚重放
         private PredictedPlayer predictedPlayer;
@@ -59,7 +89,7 @@ namespace FPSGame.Client
         // 跟随本地玩家的主相机
         private Camera followCamera;
 
-        // 创建 [Fantasy] 宿主对象、连接与登录表单，等待玩家输入账号密码
+        // 创建 [Fantasy] 宿主对象、连接、登录表单与断线覆盖层，进入登录态
         private void Start()
         {
             // 使用完整类型名，避免与当前命名空间 FPSGame.Client 冲突
@@ -69,38 +99,143 @@ namespace FPSGame.Client
             connection = new FantasyConnection();
             connection.Disconnected += HandleDisconnected;
             loginForm = new LoginForm();
+            disconnectOverlay = new DisconnectOverlay();
+            state = UiState.Login;
         }
 
-        // 使用表单提交的账号密码连接登录，成功进入世界，失败在表单显示文案
+        // 使用表单提交的账号密码连接登录，成功进入对局，失败在表单显示文案
         private async void HandleLoginSubmit(string account, string password)
         {
+            if (connecting)
+            {
+                return;
+            }
+
+            connecting = true;
             try
             {
-                var success = await connection.ConnectAsync("127.0.0.1", 20000, account, password);
+                var success = await connection.ConnectAsync(ServerHost, ServerPort, account, password);
 
                 // 异步等待期间场景可能已销毁并清理表单，此时不再继续操作表现层
-                if (loginForm == null)
+                if (loginForm == null || state != UiState.Login)
                 {
                     return;
                 }
 
                 if (!success)
                 {
+                    connecting = false;
                     loginForm.ShowError(connection.LastLoginError);
                     return;
                 }
 
+                // 登录成功只在内存中保留规范化账号与提交密码，用于手动重连，不写盘也不打印日志
+                rememberedAccount = connection.Account;
+                rememberedPassword = password;
+
                 // 登录成功先隐藏表单，再初始化移动与表现世界
                 loginForm.Hide();
-                InitializeWorld();
+                if (!InitializeWorld())
+                {
+                    connecting = false;
+                    connection.Dispose();
+                    rememberedPassword = string.Empty;
+                    state = UiState.Login;
+                    loginForm.Show(rememberedAccount);
+                    loginForm.ShowError(WorldInitErrorText);
+                    return;
+                }
+
+                state = UiState.InGame;
+                connecting = false;
             }
             catch (Exception e)
             {
                 // 连接超时或服务器未启动时显示错误文案，允许玩家修改后重试
                 Debug.LogError($"[Fantasy] Connect failed: {e}");
                 connection?.Dispose();
-                loginForm?.ShowError("无法连接服务器");
+                connecting = false;
+                if (loginForm != null && state == UiState.Login)
+                {
+                    loginForm.ShowError("无法连接服务器");
+                }
             }
+        }
+
+        // 断线后点击重连，复用内存中的账号密码重新登录并重新初始化世界
+        private async void HandleReconnect()
+        {
+            if (connecting || state != UiState.Disconnected)
+            {
+                return;
+            }
+
+            // 没有可复用的内存凭据时直接回到登录界面
+            if (string.IsNullOrEmpty(rememberedAccount) || string.IsNullOrEmpty(rememberedPassword))
+            {
+                ReturnToLogin();
+                return;
+            }
+
+            connecting = true;
+            disconnectOverlay?.SetConnecting(true);
+            try
+            {
+                var success = await connection.ConnectAsync(ServerHost, ServerPort, rememberedAccount, rememberedPassword);
+
+                // 异步等待期间场景可能已销毁或界面已切换，此时不再继续操作表现层
+                if (state != UiState.Disconnected || disconnectOverlay == null)
+                {
+                    return;
+                }
+
+                if (!success)
+                {
+                    connecting = false;
+                    disconnectOverlay.ShowError(connection.LastLoginError);
+                    return;
+                }
+
+                if (!InitializeWorld())
+                {
+                    connection.Dispose();
+                    connecting = false;
+                    disconnectOverlay.ShowError(WorldInitErrorText);
+                    return;
+                }
+
+                disconnectOverlay.Hide();
+                state = UiState.InGame;
+                connecting = false;
+            }
+            catch (Exception e)
+            {
+                // 服务端未恢复时在覆盖层显示错误，允许再次重试或返回登录
+                Debug.LogError($"[Fantasy] Reconnect failed: {e}");
+                connection?.Dispose();
+                connecting = false;
+                if (state == UiState.Disconnected && disconnectOverlay != null)
+                {
+                    disconnectOverlay.ShowError("无法连接服务器");
+                }
+            }
+        }
+
+        // 断线后点击返回登录，释放连接与内存密码并重新显示登录表单
+        private void ReturnToLogin()
+        {
+            if (state != UiState.Disconnected)
+            {
+                return;
+            }
+
+            connecting = false;
+            connection?.Dispose();
+            var account = rememberedAccount;
+            rememberedPassword = string.Empty;
+            disconnectOverlay?.Hide();
+            state = UiState.Login;
+            loginForm?.Show(account);
         }
 
         // 每帧驱动输入采样、本地预测与表现层更新
@@ -140,7 +275,7 @@ namespace FPSGame.Client
             UpdateRemoteViews();
         }
 
-        // 在 IMGUI 中绘制登录表单，进入世界后绘制准星、命中标记与血量 HUD
+        // 在 IMGUI 中绘制登录表单、断线覆盖层，对局中绘制准星、命中标记与血量 HUD
         private void OnGUI()
         {
             if (loginForm != null && loginForm.Visible)
@@ -149,7 +284,13 @@ namespace FPSGame.Client
                 return;
             }
 
-            if (hitMarkerUI == null || healthHUD == null)
+            if (disconnectOverlay != null && disconnectOverlay.Visible)
+            {
+                disconnectOverlay.Draw(HandleReconnect, ReturnToLogin);
+                return;
+            }
+
+            if (state != UiState.InGame || hitMarkerUI == null || healthHUD == null)
             {
                 return;
             }
@@ -160,8 +301,8 @@ namespace FPSGame.Client
             healthHUD.Draw();
         }
 
-        // 读取关卡 JSON 构建共享碰撞，创建预测对象、胶囊本地玩家与相机跟随
-        private void InitializeWorld()
+        // 读取关卡 JSON 构建共享碰撞，创建预测对象、角色外观与相机跟随，失败时清理并返回 false
+        private bool InitializeWorld()
         {
             LevelData data;
             CollisionWorld collision;
@@ -185,18 +326,20 @@ namespace FPSGame.Client
             }
             catch (Exception e)
             {
-                // 关卡加载失败时保持连接，但不启动预测与输入
+                // 关卡加载失败时清理世界，由调用方回到对应界面显示错误
                 Debug.LogError($"[Level] load failed: {e}");
-                return;
+                CleanupWorld();
+                return false;
             }
 
-            // 读取关卡后先加载角色与敌人资源，失败时保持连接但不初始化角色与预测
+            // 读取关卡后先加载角色与敌人资源，失败时清理世界并返回 false
             characterAssets = new CharacterAssetLoader();
             if (!characterAssets.Load())
             {
                 characterAssets.Dispose();
                 characterAssets = null;
-                return;
+                CleanupWorld();
+                return false;
             }
 
             predictedPlayer = new PredictedPlayer(collision);
@@ -205,12 +348,12 @@ namespace FPSGame.Client
             hitMarkerUI = new HitMarkerUI();
             healthHUD = new HealthHUD();
 
-            // 按登录返回的英雄编号查找共享配置，未知编号时不创建角色外观
+            // 按登录返回的英雄编号查找共享配置，未知编号时清理世界并通知调用方
             if (!HeroConfig.TryGet(connection.HeroId, out var heroConfig))
             {
                 Debug.LogError($"[Hero] 未找到英雄配置 heroId={connection.HeroId}");
                 CleanupWorld();
-                return;
+                return false;
             }
 
             // 用角色与武器外观替换原胶囊表现，装配失败时清理已创建的表现对象
@@ -219,7 +362,7 @@ namespace FPSGame.Client
             if (!localHero.IsValid)
             {
                 CleanupWorld();
-                return;
+                return false;
             }
 
             // 开火输入复用同一套特效、命中标记与本地角色枪口
@@ -234,6 +377,7 @@ namespace FPSGame.Client
             // 相机采用刚性跟随，由 UpdatePresentation 直接对齐到角色位置与固定俯视角
             UpdatePresentation();
             Debug.Log($"[World] local player ready playerId={connection.PlayerId} heroId={connection.HeroId} spawn={predictedPlayer.Position} boxes={collision.BoxCount} capsules={collision.CapsuleCount}");
+            return true;
         }
 
         // 收到快照后执行本地预测回滚，并刷新远端玩家实体集合
@@ -257,10 +401,19 @@ namespace FPSGame.Client
             entityViewManager?.HandleEnemyEvent(enemyId, eventType, shotEffects);
         }
 
-        // 服务端断开时清理本地玩家与输入
+        // 对局中服务端断开时清理本地世界并显示断线覆盖层
         private void HandleDisconnected(SessionDisconnectReason reason)
         {
+            // 登录阶段的断线由连接失败流程处理，不叠加覆盖层
+            if (state != UiState.InGame)
+            {
+                return;
+            }
+
             CleanupWorld();
+            connecting = false;
+            state = UiState.Disconnected;
+            disconnectOverlay?.Show();
         }
 
         // 把预测位置的帧间插值结果、朝向与存活状态同步到本地角色外观和第三人称跟随相机
@@ -310,7 +463,7 @@ namespace FPSGame.Client
             entityViewManager.UpdateViews(snapshots, renderTime, Time.deltaTime);
         }
 
-        // 清理特效、界面、本地胶囊、输入采样与远端视图
+        // 清理特效、界面、本地角色、输入采样与远端视图
         private void CleanupWorld()
         {
             if (connection != null)
@@ -369,11 +522,15 @@ namespace FPSGame.Client
             return new Vector3(value.X, value.Y, value.Z);
         }
 
-        // 停止 Play 或销毁对象时清理并关闭连接
+        // 停止 Play 或销毁对象时清理并关闭连接，同时清空内存凭据
         private void OnDestroy()
         {
             CleanupWorld();
+            connecting = false;
+            rememberedAccount = string.Empty;
+            rememberedPassword = string.Empty;
             loginForm = null;
+            disconnectOverlay = null;
             if (connection != null)
             {
                 connection.Disconnected -= HandleDisconnected;

@@ -2,11 +2,17 @@ using UnityEngine;
 
 namespace FPSGame.Client
 {
-    // 绘制屏幕准星与命中标记，按命中类型区分颜色并控制命中标记显示 100 毫秒。
+    // 绘制屏幕准星与命中标记，优先使用现有准星精灵资源并按命中类型区分颜色显示 100 毫秒命中标记。
     public sealed class HitMarkerUI
     {
         // 命中标记的显示时间，单位为秒。
         private const float HitMarkerSeconds = 0.1f;
+
+        // 现有准星精灵的 Resources 路径。
+        private const string CrosshairSpritePath = "Icon/crosshair-022";
+
+        // 准星精灵基准边长，单位为像素，按 1080p 参考高度缩放。
+        private const float CrosshairBaseSize = 50f;
 
         // 命中玩家时准星标记的颜色，与场景命中颜色区分。
         private static readonly Color PlayerHitColor = new Color(1f, 0.25f, 0.2f, 1f);
@@ -14,8 +20,14 @@ namespace FPSGame.Client
         // 命中场景时准星标记的颜色。
         private static readonly Color SceneHitColor = new Color(1f, 0.82f, 0.25f, 1f);
 
-        // 准星线条颜色。
+        // 程序绘制回退准星线条的颜色。
         private static readonly Color CrosshairColor = new Color(1f, 1f, 1f, 0.9f);
+
+        // 缓存的准星精灵，首次绘制时从 Resources 加载。
+        private static Sprite crosshairSprite;
+
+        // 是否已经尝试加载准星精灵，保证资源缺失时只警告一次。
+        private static bool crosshairLoadAttempted;
 
         // 命中标记剩余显示时间，单位为秒，为 0 时不显示标记。
         private float remainingSeconds;
@@ -69,14 +81,48 @@ namespace FPSGame.Client
             var gap = 6f * scale;
             var length = 14f * scale;
 
-            // 在准星标记下方先绘制白色十字准星，四段相对于屏幕中心对称。
-            DrawCrosshair(center, gap, length, thickness);
+            // 优先使用现有准星精灵，资源缺失时回退程序绘制的十字线。
+            var sprite = GetCrosshairSprite();
+            if (sprite != null)
+            {
+                DrawCrosshairSprite(center, sprite, CrosshairBaseSize * scale);
+            }
+            else
+            {
+                DrawCrosshair(center, gap, length, thickness);
+            }
 
             // 仅计时大于 0 时绘制命中标记，颜色区分玩家命中与场景命中。
             if (remainingSeconds > 0f)
             {
                 DrawHitMarker(center, gap, length, Mathf.Max(2f, 3f * scale));
             }
+        }
+
+        // 首次绘制时从 Resources 加载现有准星精灵，缺失时只打印一次警告。
+        private static Sprite GetCrosshairSprite()
+        {
+            if (!crosshairLoadAttempted)
+            {
+                crosshairLoadAttempted = true;
+                crosshairSprite = Resources.Load<Sprite>(CrosshairSpritePath);
+                if (crosshairSprite == null)
+                {
+                    Debug.LogWarning($"[UI] 准星精灵缺失 path={CrosshairSpritePath}，回退程序绘制准星");
+                }
+            }
+
+            return crosshairSprite;
+        }
+
+        // 使用准星精灵绘制屏幕中心准星，按精灵纹理区域裁切 UV。
+        private static void DrawCrosshairSprite(Vector2 center, Sprite sprite, float size)
+        {
+            var texture = sprite.texture;
+            var texRect = sprite.textureRect;
+            var uv = new Rect(texRect.x / texture.width, texRect.y / texture.height, texRect.width / texture.width, texRect.height / texture.height);
+            var rect = new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size);
+            GUI.DrawTextureWithTexCoords(rect, texture, uv, true);
         }
 
         // 绘制位于屏幕中心的十字准星。

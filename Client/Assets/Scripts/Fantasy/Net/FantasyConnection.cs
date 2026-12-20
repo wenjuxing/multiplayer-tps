@@ -98,44 +98,50 @@ namespace FPSGame.Client
             EnemyEventReceived?.Invoke(message.EnemyId, message.EventType);
         }
 
-        // 记录断线原因、清空失效连接与快照并通知外部
+        // 记录断线原因、清空失效连接与快照并通知外部；只处理当前连接的断线，旧会话的迟到通知直接忽略
         private void HandleDisconnected(Session session, SessionDisconnectReason reason)
         {
+            if (Session != session)
+            {
+                return;
+            }
+
             Debug.LogWarning($"[Fantasy] Disconnected: {reason}");
 
-            if (Session == session)
+            // Session 释放时会自动清空监听，这里只清理本地引用
+            Session = null;
+            ClearLoginState();
+            if (Snapshots != null)
             {
-                // Session 释放时会自动清空监听，这里只清理本地引用
-                Session = null;
-                ClearLoginState();
-                if (Snapshots != null)
-                {
-                    Snapshots.Clear();
-                }
+                Snapshots.Clear();
             }
 
             Disconnected?.Invoke(reason);
         }
 
-        // 关闭当前连接、退订快照监听并清空状态
+        // 关闭当前连接、退订快照监听并清空状态，未连接时也可重复调用
         public void Dispose()
         {
-            if (Session == null)
+            // 仅在存在连接时退订并释放，避免释放过程中收到残留回调
+            if (Session != null)
             {
-                return;
+                if (Snapshots != null)
+                {
+                    Session.Off<G2C_Snapshot>(HandleSnapshot);
+                }
+
+                Session.Off<G2C_EnemyEvent>(HandleEnemyEvent);
+                Session.Disconnected -= HandleDisconnected;
+                Session.Dispose();
+                Session = null;
             }
 
-            // 先退订再释放，避免释放过程中收到残留回调
+            // 无论是否持有连接都清空快照与登录状态，保证断线后可复用同一实例重连
             if (Snapshots != null)
             {
-                Session.Off<G2C_Snapshot>(HandleSnapshot);
                 Snapshots.Clear();
             }
 
-            Session.Off<G2C_EnemyEvent>(HandleEnemyEvent);
-            Session.Disconnected -= HandleDisconnected;
-            Session.Dispose();
-            Session = null;
             ClearLoginState();
         }
 

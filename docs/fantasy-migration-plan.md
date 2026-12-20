@@ -50,7 +50,7 @@
 | T12 | P3 | 角色外观与武器数值迁移 | T06, T10 | [x] |
 | T13 | P4 | 账号登录迁移（MySQL） | T06 | [x] |
 | T14 | P4 | 敌人与 AI 迁移 | T10, T12 | [x] |
-| T15 | P4 | Fantasy 主场景完整对局 | T09, T11, T12, T13, T14 | [ ] |
+| T15 | P4 | Fantasy 主场景完整对局 | T09, T11, T12, T13, T14 | [x] |
 | T16 | P4 | 移除旧 Mirror 业务代码与场景引用 | T15 | [ ] |
 | T17 | P4 | 删除 Mirror 框架并全量回归 | T16 | [ ] |
 | T18 | P5 | Linux 发布与部署流程 | T17 | [ ] |
@@ -795,6 +795,8 @@ try {
 
 ## T15 Fantasy 主场景完整对局
 
+> **OpenSpec 变更：** `openspec/changes/add-fantasy-main-scene/`
+
 **目标：** 用 Fantasy 流程串起登录、出生、移动、战斗、敌人、死亡复活，形成可连续游玩的主场景。
 
 **改动文件：**
@@ -805,11 +807,11 @@ try {
 
 **步骤：**
 
-- [ ] 复制 `FantasyTest` 为 `FantasyMain`，接入现有登录界面视觉、HUD、准星与结束/复活提示。
-- [ ] 登录成功后进入主场景（或同场景切换 UI 状态），失败显示原因；断线显示重连按钮。
-- [ ] 出生点、关卡、敌人使用 T07/T14 的数据；完整跑通一局。
-- [ ] 把 `FantasyMain` 设为 Build Settings 第一个场景，保留 `TestScene` 用于回滚。
-- [ ] 不在本任务删除 Mirror 代码；只保证新场景不依赖它。
+- [x] 复制 `FantasyTest` 为 `FantasyMain`，接入现有登录界面视觉、HUD、准星与结束/复活提示。
+- [x] 登录成功后进入主场景（或同场景切换 UI 状态），失败显示原因；断线显示重连按钮。
+- [x] 出生点、关卡、敌人使用 T07/T14 的数据；完整跑通一局。
+- [x] 把 `FantasyMain` 设为 Build Settings 第一个场景，保留 `TestScene` 用于回滚。
+- [x] 不在本任务删除 Mirror 代码；只保证新场景不依赖它。
 
 **验证：**
 - 编辑器与出包各启动一个客户端：登录 → 移动 → 射击 → 击杀敌人 → 被击杀 → 复活，全流程无 Console 报错。
@@ -819,6 +821,8 @@ try {
 **提交：** `feat(client): Fantasy 主场景完整对局`
 
 **完成标准：** 新主场景可独立完成一局，Mirror 场景仍可回滚。
+
+**执行记录（2026-12-21）：** 已完成 T15 实现与用户手工验收。新建 `Client/Assets/Scenes/FantasyMain.unity`（复制自 `FantasyTest`，仅含 `FantasyBootstrap`、主相机与平行光，不引用 Mirror 或旧 UI 组件），`EditorBuildSettings` 调整为 `FantasyMain`（启用、第一）、`FantasyTest`（启用、调试）、`TestScene`（禁用、回滚）。`FantasyConnection` 的 `Dispose` 改为幂等并始终清空快照与登录状态，`HandleDisconnected` 仅处理当前 Session 的断线；`LoginForm` 视觉对齐现有 `TestScene` 登录面板（420×400 深色半透明面板、「账号登录」标题、用户名/密码标签与白色输入框、蓝色登录按钮、金色状态/红色错误文案，移除注册按钮），新增 `Show(accountPreset)`；新增 `DisconnectOverlay`（全屏遮罩 + 居中面板，「重连」「返回登录」按钮，连接中禁用并显示「重连中…」）；`FantasyBootstrap` 改为 `Login`/`InGame`/`Disconnected` 单场景三态，登录成功仅在内存保存规范化账号与提交密码用于手动重连（不写盘、不打日志），断线时清理世界并显示覆盖层，重连复用凭据登录并重新初始化世界、失败显示中文错误并可重试或返回登录，返回登录释放连接并清空密码；`InitializeWorld` 改为返回 `bool`，关卡/资源/英雄/外观失败时清理世界并回到对应界面显示错误；`HitMarkerUI` 改用 `Resources.Load<Sprite>("Icon/crosshair-022")` 绘制准星（缺失时回退程序绘制并只警告一次）；`HealthHUD` 死亡时在屏幕中央显示「已阵亡」与「X.X 秒后复活」。按用户决定：界面继续用 `FPSGame.Client.Fantasy` 的 IMGUI 对齐现有视觉，不引入旧 Canvas/Mirror 脚本；v1 没有对局胜负结算，计划中的「结束/复活提示」落实为阵亡与复活提示；重连建立新 Session 与新 `PlayerId`，在出生点重新生成玩家。未修改协议、两端 `Generated/**`、服务端、`TestScene` 与 Mirror 业务代码。验证：`dotnet build Server/FPSGame.Server.sln` 0 警告 0 错误；服务端启动日志含 `Level TestScene loaded: boxes=1 capsules=0 spawn=(0,1,0)`、`[Enemy] spawn enemy=1 type=enemy_01 pos=(0.861,0.95,1.68)`、`[World] simulation started boxes=1 capsules=0 enemySpawns=1 logic=30Hz snapshot=50ms`、`Process:1 Startup Complete SceneCount:1`，UDP 20000 监听且停止后释放（自动检查时本机未配置 `FPSGAME_MYSQL`，日志提示登录将返回服务暂不可用；手工验收环境已配置该变量）；离线 Roslyn 编译 `FPSGame.Shared`、`FPSGame.Client.Fantasy`、`Assembly-CSharp` 均 0 错误（仅既有 CS0649 警告）；Unity 日志无 `error CS`；`FantasyMain.unity` 与 `FantasyTest.unity` 内容一致，`rg "LoginPanel|PanelRunTimeBattle|NetworkManager|EventCenter|Mirror" Client/Assets/Scenes/FantasyMain.unity` 与 `rg "LoginPanel|PanelRunTimeBattle|EventCenter|Mirror" Client/Assets/Scripts/Fantasy` 均无匹配；`git diff -- Server/` 为空。用户手工验收确认：编辑器 `FantasyMain` 与 Windows 出包双客户端完成登录、移动、射击、击杀敌人、被击杀与复活全流程且无 Console 报错；登录面板视觉、准星精灵、命中标记、血量 HUD 与居中阵亡/复活倒计时符合预期；断线覆盖层、重连回到对局（新 `PlayerId`）、重连失败提示与返回登录清空密码正常，服务端日志出现 `[Login] offline` 与 `[World] remove player=` 且重连后无旧玩家残留；连续多轮重连/返回登录无残留，连续运行 10 分钟无异常增长；`FantasyTest` 回归正常。提交：`feat(client): Fantasy 主场景完整对局`。
 
 ---
 

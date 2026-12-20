@@ -6,7 +6,9 @@ FPSGame-Y1 是使用 Unity 6（`6000.3.6f1`）和 C# 开发的多人联机游戏
 
 | 入口 | 用途 |
 | --- | --- |
-| `TestScene` | 当前启用的构建场景，包含 `CharacterNetworkManager`、`AccountAuthenticator`、`EncryptionTransport`（Inner 为 `KcpTransport`）、`CharacterFactory`、登录界面 `LoginPanel`、`NetworkManagerHUD` 和场景相机。 [场景](../Client/Assets/Scenes/TestScene.unity) · [构建设置](../Client/ProjectSettings/EditorBuildSettings.asset) |
+| `FantasyMain` | 当前主入口场景（构建首场景），Fantasy 链路的登录、对局与断线重连：挂 `FantasyBootstrap`、主相机与平行光，界面由 IMGUI 实现。 [场景](../Client/Assets/Scenes/FantasyMain.unity) · [构建设置](../Client/ProjectSettings/EditorBuildSettings.asset) |
+| `FantasyTest` | Fantasy 调试场景，内容与主场景相同，保留用于调试。 [场景](../Client/Assets/Scenes/FantasyTest.unity) |
+| `TestScene` | 旧 Mirror 链路场景（构建中禁用，迁移期用于回滚），包含 `CharacterNetworkManager`、`AccountAuthenticator`、`EncryptionTransport`（Inner 为 `KcpTransport`）、`CharacterFactory`、登录界面 `LoginPanel`、`NetworkManagerHUD` 和场景相机。 [场景](../Client/Assets/Scenes/TestScene.unity) |
 | `ResTestDemo` | 在编辑器中验证资源相关功能的辅助场景。 [场景](../Client/Assets/Scenes/ResTestDemo.unity) |
 
 ## 2. 总体架构
@@ -145,6 +147,9 @@ flowchart LR
 
 | 目录 | 内容 |
 | --- | --- |
+| `Client/Assets/Scripts/Fantasy` | Fantasy 客户端主链路（`FPSGame.Client.Fantasy`）：`FantasyBootstrap` 场景状态流转、`Net` 连接/预测/远端视图、`Presentation` 外观与 IMGUI 界面、`Generated` 协议代码 |
+| `Server/Game.Server` | 纯 C# Fantasy 服务端：`World` 模拟、`Combat` 战斗、`AI` 敌人、`Accounts` MySQL 账号、`Handlers` 协议处理器与 `Generated` 协议代码 |
+| `Shared/Runtime` | 双端共享纯 C# 代码：配置、碰撞/移动模拟、关卡 DTO、账号规则与敌人枚举 |
 | `Client/Assets/Scripts/Net` | Mirror 会话入口、所有权和角色状态接入、账号认证消息与 `AccountAuthenticator`、开火消息与网络子弹 |
 | `Client/Assets/Scripts/Client` | 客户端会话、登录界面、外观装配、敌人生成、移动、瞄准、相机、HUD 与射击表现 |
 | `Client/Assets/Scripts/Server` | 服务端玩家生成、账号服务与登录限流、敌人出生点与生成、开火校验、碰撞和伤害结算 |
@@ -160,6 +165,10 @@ flowchart LR
 | `Client/Assets/Scenes`、`ProjectSettings`、`Packages` | 场景、构建设置和 Unity 包依赖 |
 | `Client/Assets/Mirror` | 仓库内置的 Mirror 源码、传输和示例 |
 | `Client/Assets/Editor/Build`、`Tools/deploy` | Unity 构建面板、出包执行、场景地址配置与部署脚本 |
+
+### Fantasy 客户端主场景与界面
+
+`FantasyMain` 由 `FantasyBootstrap` 在单场景内维护「登录 / 对局 / 断线」三态：登录前由 `LoginForm` 显示对齐现有登录面板的 IMGUI 表单；登录成功后加载 `StreamingAssets/Levels/TestScene.json` 进入对局，由 `HitMarkerUI`（优先 `Resources/Icon/crosshair-022` 精灵，缺失时回退程序绘制）与 `HealthHUD`（血量及屏幕中央阵亡/复活倒计时）绘制界面；断线时清理世界并显示 `DisconnectOverlay`，提供「重连」与「返回登录」，登录成功后的账号密码仅在内存保留用于手动重连，不写盘、不打日志。界面全部由 `FPSGame.Client.Fantasy` 的 IMGUI 类绘制，不依赖 `Assembly-CSharp` 的 `LoginPanel`/`PanelRunTimeBattle` 或 Mirror。 [FantasyBootstrap.cs](../Client/Assets/Scripts/Fantasy/FantasyBootstrap.cs) · [LoginForm.cs](../Client/Assets/Scripts/Fantasy/Presentation/LoginForm.cs) · [DisconnectOverlay.cs](../Client/Assets/Scripts/Fantasy/Presentation/DisconnectOverlay.cs) · [HitMarkerUI.cs](../Client/Assets/Scripts/Fantasy/Presentation/HitMarkerUI.cs) · [HealthHUD.cs](../Client/Assets/Scripts/Fantasy/Presentation/HealthHUD.cs)
 
 ### 常见改动入口
 
@@ -191,7 +200,7 @@ flowchart LR
 
 ## 5. 构建与验证
 
-- **本地运行** · 在 Unity 中打开 `TestScene`，通过登录界面连接服务端；编辑器内仍可用 `NetworkManagerHUD` 启动 Host 或客户端做调试。资源验证场景为 `ResTestDemo`，Unity 测试入口为 `Window > General > Test Runner`。 [仓库开发说明](../AGENTS.md)
+- **本地运行** · 在 Unity 中打开主场景 `FantasyMain`，通过登录面板连接本地 Fantasy 服务端（`server.bat`）；`FantasyTest` 为同内容调试场景，`TestScene`（旧 Mirror 链路）在构建中禁用、仅用于回滚；资源验证场景为 `ResTestDemo`。 [仓库开发说明](../AGENTS.md)
 - **账号登录配置** · 服务端需要数据库连接串与 `/etc/fpsgame/server-keys.json`；本地可设置 `FPSGAME_DB_CONNECTION` 或写入 `Application.persistentDataPath/db_connection.txt`。缺失时服务端保持运行，登录返回“服务暂不可用”。客户端指纹随构建固定，密钥轮换需要重新出客户端。 [部署说明](../Tools/deploy/README.md)
 - **AssetBundle** · Unity 菜单 `Tools > Build AssetBundles` 将包写入 `Client/Assets/StreamingAssets/PC/`。 [构建脚本](../Client/Assets/Editor/Build/BuildAssetBundles.cs)
 - **客户端和服务端出包** · `Tools > FPSGame-Y1` 提供 Windows 客户端和 Linux Dedicated Server 的出包入口，输出分别位于 `Build/WindowsClient/` 和 `Build/LinuxServer/`。出包面板将平台和产物交给 `FPSGameBuild`，场景地址由 `FPSGameBuildEnvironment` 管理。 [出包工具](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) · [出包与发布流程](Skills/build-and-release.md)

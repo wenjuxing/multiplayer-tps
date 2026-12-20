@@ -2,11 +2,20 @@ using UnityEngine;
 
 namespace FPSGame.Client
 {
-    // 在屏幕左上角显示本地玩家的快照血量与死亡复活倒计时，不修改任何权威状态。
+    // 显示本地玩家的快照血量，阵亡时在屏幕中央显示阵亡与复活倒计时提示，不修改任何权威状态。
     public sealed class HealthHUD
     {
         // 服务端死亡到复活的等待时间，单位为秒，与 WorldSimulation.RespawnDelaySeconds 保持一致。
         private const float RespawnSeconds = 3f;
+
+        // 阵亡提示面板的深色半透明底色，与登录面板风格一致。
+        private static readonly Color DeathPanelColor = new Color(0.08f, 0.09f, 0.12f, 0.85f);
+
+        // 阵亡标题颜色。
+        private static readonly Color DeathTitleColor = new Color(1f, 0.45f, 0.4f, 1f);
+
+        // 复活倒计时颜色。
+        private static readonly Color CountdownColor = new Color(0.9f, 0.75f, 0.45f, 1f);
 
         // HUD 是否可见，尚未收到本地快照或清理后隐藏。
         private bool visible;
@@ -25,6 +34,8 @@ namespace FPSGame.Client
 
         // 缓存的 HUD 文本样式，首次绘制时创建。
         private GUIStyle labelStyle;
+        private GUIStyle deathTitleStyle;
+        private GUIStyle countdownStyle;
 
         // 从本地预测状态读取快照血量与存活状态，并按本地时间更新死亡倒计时。
         public void Update(PredictedPlayer predicted, double now)
@@ -71,7 +82,7 @@ namespace FPSGame.Client
             remainingSeconds = 0f;
         }
 
-        // 在 OnGUI 中绘制血量或死亡倒计时文本，非可见或非重绘事件直接跳过。
+        // 在 OnGUI 中绘制血量或阵亡提示，非可见或非重绘事件直接跳过。
         public void Draw()
         {
             // 只在 IMGUI 重绘阶段绘制，避免布局阶段产生无效绘制。
@@ -80,33 +91,61 @@ namespace FPSGame.Client
                 return;
             }
 
-            // 首次绘制时按当前皮肤创建缓存样式，字号随屏幕高度缩放。
-            if (labelStyle == null)
-            {
-                labelStyle = new GUIStyle(GUI.skin.label);
-                labelStyle.fontStyle = FontStyle.Bold;
-                labelStyle.alignment = TextAnchor.UpperLeft;
-            }
-
+            EnsureStyles();
             var scale = Mathf.Max(1f, Screen.height / 1080f);
             labelStyle.fontSize = Mathf.Max(14, Mathf.RoundToInt(28f * scale));
+            deathTitleStyle.fontSize = Mathf.Max(14, Mathf.RoundToInt(32f * scale));
+            countdownStyle.fontSize = Mathf.Max(12, Mathf.RoundToInt(20f * scale));
 
-            // 存活显示快照血量，死亡显示倒计时，两者使用不同颜色便于区分。
-            string text;
+            // 存活显示左上角血量，阵亡显示屏幕中央的阵亡与复活倒计时提示。
             if (dead)
             {
-                labelStyle.normal.textColor = new Color(1f, 0.82f, 0.25f, 1f);
-                text = $"RESPAWN IN {remainingSeconds:0.0}s";
+                DrawDeathPrompt(scale);
             }
             else
             {
-                labelStyle.normal.textColor = Color.white;
-                text = $"HP {health:0}";
+                var margin = 16f * scale;
+                var rect = new Rect(margin, margin, Screen.width * 0.5f, labelStyle.fontSize * 1.6f);
+                GUI.Label(rect, $"HP {health:0}", labelStyle);
+            }
+        }
+
+        // 首次绘制时创建缓存样式。
+        private void EnsureStyles()
+        {
+            if (labelStyle != null)
+            {
+                return;
             }
 
-            var margin = 16f * scale;
-            var rect = new Rect(margin, margin, Screen.width * 0.5f, labelStyle.fontSize * 1.6f);
-            GUI.Label(rect, text, labelStyle);
+            labelStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.UpperLeft,
+                normal = { textColor = Color.white }
+            };
+            deathTitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = DeathTitleColor }
+            };
+            countdownStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = CountdownColor }
+            };
+        }
+
+        // 在屏幕中央绘制阵亡面板、标题与复活倒计时。
+        private void DrawDeathPrompt(float scale)
+        {
+            var panelWidth = 360f * scale;
+            var panelHeight = 140f * scale;
+            var panel = new Rect((Screen.width - panelWidth) * 0.5f, (Screen.height - panelHeight) * 0.5f, panelWidth, panelHeight);
+            GUI.DrawTexture(panel, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, DeathPanelColor, 0f, 0f);
+            GUI.Label(new Rect(panel.x, panel.y + 24f * scale, panelWidth, 44f * scale), "已阵亡", deathTitleStyle);
+            GUI.Label(new Rect(panel.x, panel.y + 76f * scale, panelWidth, 36f * scale), $"{remainingSeconds:0.0} 秒后复活", countdownStyle);
         }
     }
 }
