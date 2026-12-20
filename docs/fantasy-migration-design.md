@@ -59,7 +59,7 @@ FPSGame-Y1/
 │  └─ Runtime/                      # 纯 C#，无 UnityEngine
 ├─ Tools/
 │  └─ Protocol/NetworkProtocol/     # 协议唯一来源（Outer / Inner / RoamingType.conf / .Cache）
-├─ 项目文档/
+├─ docs/
 └─ README.md
 ```
 
@@ -76,10 +76,10 @@ FPSGame-Y1/
 2. 用 `git mv` 保留历史，不要用资源管理器剪切：
    - `Assets/`、`Packages/`、`ProjectSettings/` → `Client/` 下；
    - 根目录 `FPSGame-Y1.slnx` 及 Unity 生成的 `*.csproj` 不移动（已在忽略列表，Unity 会重新生成）；
-   - `Tools/`、`项目文档/`、`README.md`、`AGENTS.md` 留在根目录。
+   - `Tools/`、`docs/`、`README.md`、`AGENTS.md` 留在根目录。
 3. 更新 `.gitignore` 中的路径：`/Library/` → `/Client/Library/`，`/Temp/` → `/Client/Temp/`，`/UserSettings/` → `/Client/UserSettings/`，`/Assets/OutsideAssets/` → `/Client/Assets/OutsideAssets/`；新增 `/Server/**/bin/`、`/Server/**/obj/`。
 4. Unity Hub 重新添加工程，路径选 `Client/`；确认场景、预制体、AssetBundle 构建正常。
-5. 检查并修正写死旧路径的脚本与文档：`Tools/deploy/`、`README.md`、`项目文档/`、构建菜单脚本。用全局搜索 `Assets/`、`ServerDemo`、`ClientDemo` 定位。
+5. 检查并修正写死旧路径的脚本与文档：`Tools/deploy/`、`README.md`、`docs/`、构建菜单脚本。用全局搜索 `Assets/`、`ServerDemo`、`ClientDemo` 定位。
 6. 重构单独一个提交，先保证"只搬家、功能不变"，再开始接 Fantasy。
 
 风险：Unity 的 `Library/` 与部分绝对路径会失效，首次打开需要完整重导入；`git mv` 必须连同 `.meta` 一起移动。
@@ -452,7 +452,7 @@ dotnet run --project Tools/ProtocolExport/ProtocolExport -- `
 
 ## 12. 下一步
 
-具体任务拆分见 [Fantasy-Next 迁移实施计划](Fantasy迁移计划.md)，按任务逐个执行。
+具体任务拆分见 [Fantasy-Next 迁移实施计划](fantasy-migration-plan.md)，按任务逐个执行。
 
 1. 评审本方案，确认第 11 节的待确认项。
 2. 执行 P0 目录重构（单独提交，不改逻辑）。

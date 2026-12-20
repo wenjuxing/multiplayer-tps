@@ -9,7 +9,7 @@
 - 缩进四个空格，花括号与语句同行，成员显式声明访问修饰符。
 - 类、方法、公共成员用 PascalCase；局部变量和私有字段用 camelCase。当前代码（如 `FantasyBootstrap`）按此约定书写；`.agents/skills/csharp-code-style` 中的 POCU 命名（`m`/`b`/`E`/`S` 前缀、`ALL_CAPS` 常量）不适用于本项目。
 - 按功能拆分 Unity 脚本，放在 `Client/Assets/Scripts/` 下对应子系统目录；预制体和资源命名描述性，例如 `Player1.prefab`、`character_anim_common`。
-- 不使用全局 `Const.cs`；常量按领域归属放置，细则见 [项目架构与模块介绍 › 常量放置约定](../项目架构与模块介绍.md#常量放置约定)。
+- 不使用全局 `Const.cs`；常量按领域归属放置，细则见 [项目架构与模块介绍 › 常量放置约定](../architecture-overview.md#常量放置约定)。
 
 ## 信任边界与防御
 

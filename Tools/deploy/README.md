@@ -3,7 +3,7 @@
 把 Unity 构建出来的 Linux Dedicated Server 包发布到腾讯云轻量服务器，并在服务器上做
 **版本目录 + 软链切换**，因此回滚不需要重新上传。
 
-Unity 的 `Tools > FPSGame-Y1` 菜单调用编辑器构建工具，服务端产物目录供 `deploy.ps1` 使用。 [Unity 出包与发布流程](../../项目文档/Skills/出包与发布流程.md)
+Unity 的 `Tools > FPSGame-Y1` 菜单调用编辑器构建工具，服务端产物目录供 `deploy.ps1` 使用。 [Unity 出包与发布流程](../../docs/Skills/build-and-release.md)
 
 ## 文件
 
@@ -41,7 +41,7 @@ Unity 的 `Tools > FPSGame-Y1` 菜单调用编辑器构建工具，服务端产�
 
 > 出包前想确认客户端要连哪台服务器：看 Unity 面板「① 服务端地址」，
 > 本地 `127.0.0.1` / 真实 `43.142.103.57` 一键切换。切完记得 **Ctrl+S 保存场景**。
-> 不想重新出包就换地址，用启动参数 `-serverAddr <ip>`（见项目文档第 2.3 节）。
+> 不想重新出包就换地址，用启动参数 `-serverAddr <ip>`（见 docs/Skills/build-and-release.md 第 2.3 节）。
 
 常用参数：
 

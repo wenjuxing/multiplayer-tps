@@ -8,7 +8,7 @@
 >
 > **Tech Stack:** Unity `6000.3.6f1`、Fantasy-Next `1.0.5`、.NET SDK `10.0.404`、KCP、ProtocolExport `export-v1.0.3`。
 >
-> **Spec:** [Fantasy-Next 联机迁移方案](Fantasy联机迁移方案.md)
+> **Spec:** [Fantasy-Next 联机迁移方案](fantasy-migration-design.md)
 
 ## 全局约束
 
@@ -66,7 +66,7 @@
 
 **改动文件：**
 - 移动：`Assets/`、`Packages/`、`ProjectSettings/` → `Client/` 下
-- 修改：`.gitignore`、`README.md`、`项目文档/**` 中写死旧路径的链接、`Tools/deploy/**`
+- 修改：`.gitignore`、`README.md`、`docs/**` 中写死旧路径的链接、`Tools/deploy/**`
 - 新建：`Server/.gitkeep`（仅占位，T02 替换）
 
 **步骤：**
@@ -93,7 +93,7 @@ git mv ProjectSettings Client/ProjectSettings
 ```
 
 - [x] 检查 `Client/Assets/OutsideAssets/`、`Client/Assets/TripoModels/` 等被忽略的资源目录是否随 `git mv` 一起移动；若仍留在根目录，手动移动到 `Client/Assets/` 下。
-- [x] 全文搜索并修正旧路径引用：`Assets/`（文档链接中相对根目录的）、`AssetBundles/`、`ServerDemo`、`ClientDemo`、`Build/WindowsClient`、`Build/LinuxServer`。至少检查 `README.md`、`项目文档/**`、`Tools/deploy/*.ps1`、`Tools/deploy/README.md`。
+- [x] 全文搜索并修正旧路径引用：`Assets/`（文档链接中相对根目录的）、`AssetBundles/`、`ServerDemo`、`ClientDemo`、`Build/WindowsClient`、`Build/LinuxServer`。至少检查 `README.md`、`docs/**`、`Tools/deploy/*.ps1`、`Tools/deploy/README.md`。
 - [x] 打开 Unity Hub，添加 `Client/` 作为工程并打开；等待完整重导入。
 - [x] 在 Unity 里打开 `TestScene`，确认 Console 无编译错误；执行 `Tools > Build AssetBundles` 确认资源构建仍可用。
 
@@ -857,7 +857,7 @@ try {
 - 删除：`Client/Assets/Mirror/**`、对应 `.meta`
 - 删除：`Client/Assets/Scenes/TestScene.unity`、`NetworkManager` 预制体/资源
 - 修改：`Client/Packages/manifest.json`（移除不再使用的包）
-- 修改：`README.md`、`项目文档/**` 更新为 Fantasy 架构
+- 修改：`README.md`、`docs/**` 更新为 Fantasy 架构
 
 **步骤：**
 
@@ -883,7 +883,7 @@ try {
 
 **改动文件：**
 - 新建：`Tools/deploy/publish-server.ps1`
-- 修改：`Tools/deploy/**`、`README.md`、`项目文档/Fantasy联机迁移方案.md` 中运行说明
+- 修改：`Tools/deploy/**`、`README.md`、`docs/fantasy-migration-design.md` 中运行说明
 - 修改：`Server/Game.Server/Fantasy.jsonc` 的生产配置说明
 
 **步骤：**
@@ -917,7 +917,7 @@ dotnet publish Server/Game.Server -c Release -r linux-x64 --self-contained `
 
 **改动文件：**
 - 新建：`Tools/LoadTestClient/LoadTestClient.csproj`、`Program.cs`
-- 新建：`项目文档/Fantasy迁移验收记录.md`
+- 新建：`docs/fantasy-acceptance-record.md`
 - 修改：`Tools/Protocol/export.ps1`（增加机器人客户端导出目标）
 
 **步骤：**
@@ -926,7 +926,7 @@ dotnet publish Server/Game.Server -c Release -r linux-x64 --self-contained `
 - [ ] `LoadTestClient` 引用 `Fantasy-Next.DotNet`，复用客户端生成协议，循环发送随机移动与开火，记录 RTT 与断线。
 - [ ] 导出脚本增加 `-o c:cs=Tools/LoadTestClient/Generated`（与 Unity 客户端同一次导出）。
 - [ ] 启动 1 个 Unity 客户端 + 15 个机器人，运行 5 分钟；记录服务端 CPU、内存、tick 偏差、快照大小。
-- [ ] 在 `Fantasy迁移验收记录.md` 记录：环境、命令、结果、瓶颈、后续优化项。
+- [ ] 在 `fantasy-acceptance-record.md` 记录：环境、命令、结果、瓶颈、后续优化项。
 - [ ] 若超过预算：先定位是快照大小、AOI 缺失还是 GC；只做与验收直接相关的修复。
 
 **验证：**
@@ -943,5 +943,5 @@ dotnet publish Server/Game.Server -c Release -r linux-x64 --self-contained `
 ## 计划维护
 
 - 任务范围变化时先改本文件，再执行；不要在未记录的情况下扩大任务。
-- 每个任务完成后更新总览表状态，并在 `项目文档/Fantasy迁移验收记录.md` 记录关键验证结果（T19 建好后从 T01 起补录）。
-- 迁移完成后，把本文件与 `Fantasy联机迁移方案.md` 一起归档到 `项目文档/`，保持 README 链接有效。
+- 每个任务完成后更新总览表状态，并在 `docs/fantasy-acceptance-record.md` 记录关键验证结果（T19 建好后从 T01 起补录）。
+- 迁移完成后，把本文件与 `fantasy-migration-design.md` 一起归档到 `docs/`，保持 README 链接有效。

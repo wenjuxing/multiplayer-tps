@@ -8,16 +8,16 @@ MultiPlayer-TPS 是一个使用 Unity 6（`6000.3.6f1`）和 C# 开发的多人�
 
 ## 构建
 
-通过 `Tools > FPSGame-Y1` 构建 Windows 客户端和 Linux Dedicated Server，产物分别位于 `Client/Build/WindowsClient` 和 `Client/Build/LinuxServer`。 [出包与发布流程](项目文档/Skills/出包与发布流程.md)
+通过 `Tools > FPSGame-Y1` 构建 Windows 客户端和 Linux Dedicated Server，产物分别位于 `Client/Build/WindowsClient` 和 `Client/Build/LinuxServer`。 [出包与发布流程](docs/Skills/build-and-release.md)
 
 ## 项目文档
 
 - [Agent 指令入口（AGENTS.md）](AGENTS.md)
-- [项目文档索引](项目文档/README.md)
-- [项目架构与模块介绍](项目文档/项目架构与模块介绍.md)
-- [角色生成与运行时组装](项目文档/角色生成与运行时组装.md)
-- [AI 行为树](项目文档/AI行为树.md)
-- [敌人系统设计](项目文档/敌人系统设计.md)
-- [出包与发布流程](项目文档/Skills/出包与发布流程.md)
-- [Fantasy-Next 联机迁移方案](项目文档/Fantasy联机迁移方案.md)
-- [Fantasy-Next 迁移实施计划](项目文档/Fantasy迁移计划.md)
+- [项目文档索引](docs/README.md)
+- [项目架构与模块介绍](docs/architecture-overview.md)
+- [角色生成与运行时组装](docs/character-runtime-assembly.md)
+- [AI 行为树](docs/ai-behavior-tree.md)
+- [敌人系统设计](docs/enemy-system-design.md)
+- [出包与发布流程](docs/Skills/build-and-release.md)
+- [Fantasy-Next 联机迁移方案](docs/fantasy-migration-design.md)
+- [Fantasy-Next 迁移实施计划](docs/fantasy-migration-plan.md)

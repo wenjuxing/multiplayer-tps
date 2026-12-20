@@ -1,7 +1,7 @@
 # 当前阶段约束（Mirror → Fantasy 迁移期）
 
 > 适用：涉及网络、服务端入口、场景、协议或迁移任务时阅读。
-> 来源：[Fantasy迁移计划](../Fantasy迁移计划.md) 的全局约束与任务总览，以及 [Fantasy联机迁移方案](../Fantasy联机迁移方案.md)。
+> 来源：[Fantasy迁移计划](../fantasy-migration-plan.md) 的全局约束与任务总览，以及 [Fantasy联机迁移方案](../fantasy-migration-design.md)。
 > 过期：T17 删除 Mirror 框架后重写本文件；T19 完成后整体复核或删除。
 
 ## 当前事实
@@ -27,7 +27,7 @@
 - 不新增 Mirror 业务代码；新功能和修复走 Fantasy 链路。
 - T16 之前不删除 Mirror 任何文件；T17 之前不删除 Mirror 框架。
 - 需要改协议时只改 `Tools/Protocol` 下的源并重新导出，不手改两端 `Generated/`。
-- 迁移任务按 [Fantasy迁移计划](../Fantasy迁移计划.md) 的执行规则逐个推进，一次只做一个任务，开始前确认依赖任务已完成。
+- 迁移任务按 [Fantasy迁移计划](../fantasy-migration-plan.md) 的执行规则逐个推进，一次只做一个任务，开始前确认依赖任务已完成。
 - Unity 编辑器内的操作（安装包、程序集注册、建场景、打包）给出明确步骤，等待用户完成。
 - 临时调试代码在提交前删除；不把调试开关、测试账号硬编码带进后续任务。
 

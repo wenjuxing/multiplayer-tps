@@ -39,7 +39,7 @@ flowchart TD
 | `HeroCatalog` 和 `hero_01_prefab` | AssetBundle `heros` | 工厂从包中读取目录，按 `roleId` 查到外观预制体及模型 Avatar。外观预制体包含模型、骨骼和左手 Rig，`HeroVisualBinding` 暴露 Rig、左手约束和右手武器挂点。 [角色目录](../Client/Assets/GameAssets/Heros/HeroCatalog.asset) · [外观预制体](../Client/Assets/GameAssets/Heros/hero_01/hero_01_prefab.prefab) |
 | `weapon_01_prefab` | AssetBundle `weapons` | 工厂统一使用的武器外观。`WeaponVisualBinding` 暴露左手 IK 目标、站立／行走姿势和奔跑姿势，以及可选的 `FirePoint`。 [武器预制体](../Client/Assets/GameAssets/Weapons/weapon_01/weapon_01_prefab.prefab) · [WeaponVisualBinding.cs](../Client/Assets/Scripts/Shared/Characters/WeaponVisualBinding.cs) |
 
-`CharacterFactory` 首次创建或装配角色时并行加载 `heros` 和 `weapons`，再读取目录和武器预制体。同一会话中的多个玩家共享资源加载任务，每个玩家分别实例化自己的模型和武器。包文件由 `AssetBundleManager` 从 `Application.streamingAssetsPath/PC/` 读取，纯客户端结束或 Host、独立服务端的服务端结束时释放角色包，工厂使该会话的在途工作失效。客户端特效预载单独随 `ClientSession` 启停。 [CharacterFactory.cs](../Client/Assets/Scripts/Shared/Characters/CharacterFactory.cs) · [AB 包管理器](AB包管理器.md)
+`CharacterFactory` 首次创建或装配角色时并行加载 `heros` 和 `weapons`，再读取目录和武器预制体。同一会话中的多个玩家共享资源加载任务，每个玩家分别实例化自己的模型和武器。包文件由 `AssetBundleManager` 从 `Application.streamingAssetsPath/PC/` 读取，纯客户端结束或 Host、独立服务端的服务端结束时释放角色包，工厂使该会话的在途工作失效。客户端特效预载单独随 `ClientSession` 启停。 [CharacterFactory.cs](../Client/Assets/Scripts/Shared/Characters/CharacterFactory.cs) · [AB 包管理器](asset-bundle-manager.md)
 
 ### 对象层级
 

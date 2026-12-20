@@ -25,7 +25,7 @@ flowchart LR
     Server -->|加载| ServerAssets
 ```
 
-编辑器中的 Host 在同一进程运行服务端和本地客户端，两侧共用服务端生成的角色实例。独立客户端从自己的本地资源装配角色外观。 [角色生成与运行时组装](角色生成与运行时组装.md)
+编辑器中的 Host 在同一进程运行服务端和本地客户端，两侧共用服务端生成的角色实例。独立客户端从自己的本地资源装配角色外观。 [角色生成与运行时组装](character-runtime-assembly.md)
 
 客户端在连接握手阶段提交账号凭据；`AccountAuthenticator` 校验成功后才放行，未认证连接不会进入玩家生成流程。 [认证器](../Client/Assets/Scripts/Net/Auth/AccountAuthenticator.cs)
 
@@ -105,7 +105,7 @@ flowchart LR
 
 ### 角色生成与外观组装
 
-`Player.prefab` 提供网络身份和通用玩法组件。`CharacterFactory` 通过 `HeroCatalog` 查找角色外观和 Avatar，通过 `HeroVisualBinding` 与 `WeaponVisualBinding` 获取武器挂点和左手 IK 引用。当前联机入口使用 `hero_01` 和共用的 `weapon_01_prefab`。`NetworkHeroAppearance` 保存同步的角色 ID，并将角色 ID 交给 `ClientCharacterAssembly`。 [CharacterFactory.cs](../Client/Assets/Scripts/Shared/Characters/CharacterFactory.cs) · [HeroCatalog.asset](../Client/Assets/GameAssets/Heros/HeroCatalog.asset) · [角色生成与运行时组装](角色生成与运行时组装.md)
+`Player.prefab` 提供网络身份和通用玩法组件。`CharacterFactory` 通过 `HeroCatalog` 查找角色外观和 Avatar，通过 `HeroVisualBinding` 与 `WeaponVisualBinding` 获取武器挂点和左手 IK 引用。当前联机入口使用 `hero_01` 和共用的 `weapon_01_prefab`。`NetworkHeroAppearance` 保存同步的角色 ID，并将角色 ID 交给 `ClientCharacterAssembly`。 [CharacterFactory.cs](../Client/Assets/Scripts/Shared/Characters/CharacterFactory.cs) · [HeroCatalog.asset](../Client/Assets/GameAssets/Heros/HeroCatalog.asset) · [角色生成与运行时组装](character-runtime-assembly.md)
 
 ### 敌人生成与外观组装
 
@@ -128,12 +128,12 @@ flowchart LR
 
 ### 事件中心
 
-`EventCenter` 在进程内按事件类型分发只读载荷，用来连接没有直接引用关系的模块：登录面板订阅登录结果，HUD 订阅本地玩家出现/离开，刷怪器订阅敌人死亡。事件只描述已发生的事实，不承担命令、回放或跨机器同步；Host 上同一事实只由服务端视图发布一次。 [事件中心](事件中心.md) · [EventCenter.cs](../Client/Assets/Scripts/Shared/Events/EventCenter.cs) · [事件载荷](../Client/Assets/Scripts/Shared/Events/GameEvents.cs)
+`EventCenter` 在进程内按事件类型分发只读载荷，用来连接没有直接引用关系的模块：登录面板订阅登录结果，HUD 订阅本地玩家出现/离开，刷怪器订阅敌人死亡。事件只描述已发生的事实，不承担命令、回放或跨机器同步；Host 上同一事实只由服务端视图发布一次。 [事件中心](event-center.md) · [EventCenter.cs](../Client/Assets/Scripts/Shared/Events/EventCenter.cs) · [事件载荷](../Client/Assets/Scripts/Shared/Events/GameEvents.cs)
 
 ### 资源管理
 
 - **Resources** · `Player.prefab`、`enemy_01.prefab` 和 `Bullet.prefab` 是网络对象的基础资源。`CharacterNetworkManager` 在运行时加载玩家预制体，敌人根预制体与子弹预制体在场景的 `spawnPrefabs` 中注册。 [Player 预制体](../Client/Assets/Resources/Prefabs/Player.prefab) · [敌人根预制体](../Client/Assets/Resources/Prefabs/enemy_01.prefab) · [Bullet 预制体](../Client/Assets/Resources/Prefabs/Bullet.prefab) · [场景配置](../Client/Assets/Scenes/TestScene.unity)
-- **AssetBundle** · `heros` 包提供角色目录与外观，`weapons` 包提供共用武器外观，`enemys` 包提供敌人目录、视觉模型、材质与 Avatar；敌人视觉内嵌套的武器使 `enemys` 依赖 `weapons`。`CharacterFactory` 与 `EnemyFactory` 按会话共享加载任务，网络端停止时释放包引用。`AssetBundleManager` 管理本地包加载、依赖、缓存和引用计数。 [资源管理器](../Client/Assets/Scripts/Shared/Assets/AssetBundleManager.cs) [CharacterFactory.cs](../Client/Assets/Scripts/Shared/Characters/CharacterFactory.cs) · [EnemyFactory.cs](../Client/Assets/Scripts/Shared/Enemies/EnemyFactory.cs) · [AB包管理器](AB包管理器.md)
+- **AssetBundle** · `heros` 包提供角色目录与外观，`weapons` 包提供共用武器外观，`enemys` 包提供敌人目录、视觉模型、材质与 Avatar；敌人视觉内嵌套的武器使 `enemys` 依赖 `weapons`。`CharacterFactory` 与 `EnemyFactory` 按会话共享加载任务，网络端停止时释放包引用。`AssetBundleManager` 管理本地包加载、依赖、缓存和引用计数。 [资源管理器](../Client/Assets/Scripts/Shared/Assets/AssetBundleManager.cs) [CharacterFactory.cs](../Client/Assets/Scripts/Shared/Characters/CharacterFactory.cs) · [EnemyFactory.cs](../Client/Assets/Scripts/Shared/Enemies/EnemyFactory.cs) · [AB包管理器](asset-bundle-manager.md)
 
 ### 数据库访问层（服务端）
 
@@ -173,7 +173,7 @@ flowchart LR
 | 调整登录/注册规则 | 修改 `AccountRules` 的长度/字符规则，并确认 `AccountService` 与 `LoginPanel` 的提示一致。 [规则](../Client/Assets/Scripts/Shared/Auth/AccountRules.cs) · [账号服务](../Client/Assets/Scripts/Server/Accounts/AccountService.cs) |
 | 调整登录失败限流 | 修改 `LoginAttemptLimiter` 的窗口、阈值与锁定时长，或 `AccountAuthenticator` 的每连接失败次数/未认证超时。 [限流](../Client/Assets/Scripts/Server/Accounts/LoginAttemptLimiter.cs) · [认证器](../Client/Assets/Scripts/Net/Auth/AccountAuthenticator.cs) |
 | 配置数据库连接串或服务端密钥 | 服务端读取 `FPSGAME_DB_CONNECTION` / `db_connection.txt`；密钥文件为 `/etc/fpsgame/server-keys.json`。 [连接串](../Client/Assets/Scripts/Server/Database/DatabaseConnectionConfig.cs) · [部署说明](../Tools/deploy/README.md) |
-| 接入新的跨模块通知 | 在 `GameEvents` 添加只读载荷，由拥有该状态的模块发布，消费方在 `OnEnable` 订阅、`OnDisable` 退订，并遵守发布视图规则。 [事件中心](事件中心.md) |
+| 接入新的跨模块通知 | 在 `GameEvents` 添加只读载荷，由拥有该状态的模块发布，消费方在 `OnEnable` 订阅、`OnDisable` 退订，并遵守发布视图规则。 [事件中心](event-center.md) |
 
 ### 常量放置约定
 
@@ -194,4 +194,4 @@ flowchart LR
 - **本地运行** · 在 Unity 中打开 `TestScene`，通过登录界面连接服务端；编辑器内仍可用 `NetworkManagerHUD` 启动 Host 或客户端做调试。资源验证场景为 `ResTestDemo`，Unity 测试入口为 `Window > General > Test Runner`。 [仓库开发说明](../AGENTS.md)
 - **账号登录配置** · 服务端需要数据库连接串与 `/etc/fpsgame/server-keys.json`；本地可设置 `FPSGAME_DB_CONNECTION` 或写入 `Application.persistentDataPath/db_connection.txt`。缺失时服务端保持运行，登录返回“服务暂不可用”。客户端指纹随构建固定，密钥轮换需要重新出客户端。 [部署说明](../Tools/deploy/README.md)
 - **AssetBundle** · Unity 菜单 `Tools > Build AssetBundles` 将包写入 `Client/Assets/StreamingAssets/PC/`。 [构建脚本](../Client/Assets/Editor/Build/BuildAssetBundles.cs)
-- **客户端和服务端出包** · `Tools > FPSGame-Y1` 提供 Windows 客户端和 Linux Dedicated Server 的出包入口，输出分别位于 `Build/WindowsClient/` 和 `Build/LinuxServer/`。出包面板将平台和产物交给 `FPSGameBuild`，场景地址由 `FPSGameBuildEnvironment` 管理。 [出包工具](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) · [出包与发布流程](Skills/出包与发布流程.md)
+- **客户端和服务端出包** · `Tools > FPSGame-Y1` 提供 Windows 客户端和 Linux Dedicated Server 的出包入口，输出分别位于 `Build/WindowsClient/` 和 `Build/LinuxServer/`。出包面板将平台和产物交给 `FPSGameBuild`，场景地址由 `FPSGameBuildEnvironment` 管理。 [出包工具](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) · [出包与发布流程](Skills/build-and-release.md)

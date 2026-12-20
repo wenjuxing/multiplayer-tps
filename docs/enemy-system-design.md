@@ -1,6 +1,6 @@
 # 敌人系统设计
 
-当前敌人由服务端在启动时按场景出生点运行时生成，开局立即生成一个并每 5 秒补充，最多同时存活 5 个：网络根预制体留在 Resources，视觉模型、材质与 Avatar 通过 `enemy_01` 目录从 `enemys` AssetBundle 装配，客户端按同步的敌人 ID 重建外观。服务端运行纯 C# 行为树与 NavMesh 寻路，客户端只接收位移、生命与动画状态；攻击策略、生命结算与表现分层实现。行为树的节点模型、黑板与当前树结构见 [AI行为树.md](AI行为树.md)，本文覆盖敌人系统的整体组成、关键决策、运行流程、网络同步与扩展方式。
+当前敌人由服务端在启动时按场景出生点运行时生成，开局立即生成一个并每 5 秒补充，最多同时存活 5 个：网络根预制体留在 Resources，视觉模型、材质与 Avatar 通过 `enemy_01` 目录从 `enemys` AssetBundle 装配，客户端按同步的敌人 ID 重建外观。服务端运行纯 C# 行为树与 NavMesh 寻路，客户端只接收位移、生命与动画状态；攻击策略、生命结算与表现分层实现。行为树的节点模型、黑板与当前树结构见 [ai-behavior-tree.md](ai-behavior-tree.md)，本文覆盖敌人系统的整体组成、关键决策、运行流程、网络同步与扩展方式。
 
 ## 1. 设计目标与范围
 
@@ -136,7 +136,7 @@ enemy_01（服务端运行时生成的网络根，来自 Resources）
 | 生成入口 | [ClientEnemySpawner.cs](../Client/Assets/Scripts/Client/AI/ClientEnemySpawner.cs) · [EnemySpawnPoint.cs](../Client/Assets/Scripts/Server/AI/EnemySpawnPoint.cs) · [ServerEnemySpawner.cs](../Client/Assets/Scripts/Server/AI/ServerEnemySpawner.cs) |
 | 资源包 | `enemys`（目录、视觉、模型、材质）；`weapons`（视觉内嵌套武器的依赖） |
 | 资源与场景 | [enemy_01_prefab.prefab](../Client/Assets/GameAssets/Enemys/enemy_01/enemy_01_prefab.prefab) · [enemy_01.controller](../Client/Assets/GameAssets/Animations/EnemyAnims/enemy_01/enemy_01.controller) · [TestScene.unity](../Client/Assets/Scenes/TestScene.unity) |
-| 行为树细节 | [AI行为树.md](AI行为树.md) |
+| 行为树细节 | [ai-behavior-tree.md](ai-behavior-tree.md) |
 
 ## 4. 运行流程
 
@@ -175,7 +175,7 @@ flowchart TD
 
 - 每次决策前由 `UpdatePerception` 维护黑板中的 `Target`：当前目标超出 `chaseRadius` 或已死亡时清空；没有目标时在 `detectionRadius` 内用 `OverlapSphereNonAlloc` 找到最近的存活玩家。
 - 场景配置检测半径 5、脱战半径 10，形成滞后区间，避免玩家在临界距离反复进出导致状态抖动。
-- 根选择器按「攻击 → 追击 → 巡逻」的优先级尝试分支；节点组成、黑板键与分支细节见 [AI行为树.md](AI行为树.md)。
+- 根选择器按「攻击 → 追击 → 巡逻」的优先级尝试分支；节点组成、黑板键与分支细节见 [ai-behavior-tree.md](ai-behavior-tree.md)。
 
 ### 4.3 攻击与伤害
 
@@ -267,6 +267,6 @@ sequenceDiagram
 
 ## 7. 相关文档
 
-- [AI行为树.md](AI行为树.md)：节点模型、黑板、当前行为树与扩展细节。
-- [角色生成与运行时组装.md](角色生成与运行时组装.md)：玩家角色的生成、装配与网络同步，可作为敌人网络对象的对比参考。
-- [项目架构与模块介绍.md](项目架构与模块介绍.md)：项目整体模块划分与依赖。
+- [ai-behavior-tree.md](ai-behavior-tree.md)：节点模型、黑板、当前行为树与扩展细节。
+- [character-runtime-assembly.md](character-runtime-assembly.md)：玩家角色的生成、装配与网络同步，可作为敌人网络对象的对比参考。
+- [architecture-overview.md](architecture-overview.md)：项目整体模块划分与依赖。

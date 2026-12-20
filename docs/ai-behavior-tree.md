@@ -1,6 +1,6 @@
 # AI 行为树
 
-本文介绍项目中敌人 AI 行为树的结构与运行原理，代码位于 [Client/Assets/Scripts/GamePlay/AI](../Client/Assets/Scripts/GamePlay/AI/)；通用行为由抽象基类 [EnemyAIBase.cs](../Client/Assets/Scripts/Net/AI/EnemyAIBase.cs) 驱动，当前近战敌人 [MeleeEnemyAI.cs](../Client/Assets/Scripts/Net/AI/MeleeEnemyAI.cs) 提供攻击策略。敌人系统的整体组成、生命周期、网络同步与扩展方式见 [敌人系统设计.md](敌人系统设计.md)。
+本文介绍项目中敌人 AI 行为树的结构与运行原理，代码位于 [Client/Assets/Scripts/GamePlay/AI](../Client/Assets/Scripts/GamePlay/AI/)；通用行为由抽象基类 [EnemyAIBase.cs](../Client/Assets/Scripts/Net/AI/EnemyAIBase.cs) 驱动，当前近战敌人 [MeleeEnemyAI.cs](../Client/Assets/Scripts/Net/AI/MeleeEnemyAI.cs) 提供攻击策略。敌人系统的整体组成、生命周期、网络同步与扩展方式见 [enemy-system-design.md](enemy-system-design.md)。
 
 ## 1. 设计思路
 
