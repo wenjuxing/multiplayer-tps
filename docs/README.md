@@ -11,7 +11,7 @@
 | [asset-bundle-manager.md](asset-bundle-manager.md) | AB 包加载器的核心机制：异步加载、缓存、引用计数、依赖管理、去重、失败处理 |
 | [agent/coding-standards.md](agent/coding-standards.md) | C# 风格与命名、信任边界与防御、判断粒度、中文注释 |
 | [agent/verification-and-testing.md](agent/verification-and-testing.md) | 默认验证三步、功能测试边界与选点、临时脚本清理 |
-| [agent/change-brief.md](agent/change-brief.md) | 代码改动后的中文「变更导览」模板与架构图约定 |
+| [agent/change-brief.md](agent/change-brief.md) | 代码改动后的中文「变更导览」模板、架构图与评审要点约定 |
 | [agent/commit-and-documentation.md](agent/commit-and-documentation.md) | 提交与 PR 规范、文档更新、资源与配置 |
 | [agent/current-phase-constraints.md](agent/current-phase-constraints.md) | Mirror → Fantasy 迁移进度、双轨规则与过期条件 |
 
