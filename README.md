@@ -1,6 +1,6 @@
 # MultiPlayer-TPS
 
-MultiPlayer-TPS 是一个使用 Unity 6（`6000.3.6f1`）和 C# 开发的多人联机射击项目。项目使用 Mirror 和 KCP 实现联机，包含角色运行时组装、移动与动画同步，以及由服务端处理的开火和伤害判定。构建目标为 Windows 客户端和 Linux 专用服务器。
+MultiPlayer-TPS 是一个使用 Unity 6（`6000.3.6f1`）和 C# 开发的多人联机射击项目。项目正在从 Mirror 迁移到 Fantasy-Next：新链路为 Unity 客户端 + .NET 10 纯 C# 服务端，使用 Fantasy-Next 和 KCP 实现联机；旧 Mirror 链路仍在，待迁移任务 T16/T17 移除。功能包含角色运行时组装、移动与动画同步，以及由服务端处理的开火和伤害判定。构建目标为 Windows 客户端和 Linux 专用服务器。
 
 ## 本地体验
 
@@ -12,6 +12,8 @@ MultiPlayer-TPS 是一个使用 Unity 6（`6000.3.6f1`）和 C# 开发的多人�
 
 ## 项目文档
 
+- [Agent 指令入口（AGENTS.md）](AGENTS.md)
+- [项目文档索引](项目文档/README.md)
 - [项目架构与模块介绍](项目文档/项目架构与模块介绍.md)
 - [角色生成与运行时组装](项目文档/角色生成与运行时组装.md)
 - [AI 行为树](项目文档/AI行为树.md)

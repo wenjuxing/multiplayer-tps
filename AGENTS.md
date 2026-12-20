@@ -1,0 +1,64 @@
+# AGENTS.md
+
+本文件是仓库指令的入口（路由器）：只放项目概览、常用命令、硬约束和专题索引。详细规则在 `项目文档/` 的专题文档里，按需阅读，不要预先全部加载。
+
+## 项目概览
+
+- 多人联机 FPS：Unity 6（`6000.3.6f1`）客户端（`Client/`）+ .NET 10（`net10.0`）纯 C# 服务端（`Server/Game.Server`），使用 Fantasy-Next `1.0.5` 和 KCP。
+- 双端共享纯 C# 代码在 `Shared/Runtime`（Unity 包 `com.fpsgame.shared`，服务端直接编译同一份源码）。协议单一来源 `Tools/Protocol`，由 `Tools/Protocol/export.ps1` 导出到两端 `Generated/`。
+- 正在从 Mirror 迁移到 Fantasy：旧链路（`Client/Assets/Scripts/{Net,Client,Server,GamePlay}` 与 `TestScene`）仍在，新链路（`Client/Assets/Scripts/Fantasy` + `Server/Game.Server`）已完成 T01–T14，T15 起待做。阶段细节见 [当前阶段约束](项目文档/agent/当前阶段约束.md)。
+- 架构总览：[项目架构与模块介绍](项目文档/项目架构与模块介绍.md)。
+
+## 快速开始
+
+- **编辑器**：用 Unity `6000.3.6f1` 打开 `Client/`，进入 `Client/Assets/Scenes/TestScene.unity` 按 Play；资源验证场景为 `ResTestDemo.unity`，Fantasy 调试场景为 `FantasyTest.unity`。
+- **本地服务端**：双击根目录 `server.bat`（等价于 `dotnet run --project Server\Game.Server\Game.Server.csproj -c Debug`）；需要环境变量 `FPSGAME_MYSQL`，缺失时服务端仍可启动，但登录返回「服务暂不可用」。
+- **服务端构建**：`dotnet build Server/Game.Server`。
+- **AssetBundle**：Unity 菜单 `Tools > Build AssetBundles`，输出 `Client/Assets/StreamingAssets/PC/`。
+- **出包**：Unity 菜单 `Tools > FPSGame-Y1`（面板快捷键 `Ctrl+Shift+B`），客户端输出 `Client/Build/WindowsClient`，服务端输出 `Client/Build/LinuxServer`。
+- **发布**：`.\Tools\deploy\deploy.ps1`，参数见 [Tools/deploy/README.md](Tools/deploy/README.md)；完整流程见 [出包与发布流程](项目文档/Skills/出包与发布流程.md)。
+- **协议导出**：`powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Protocol/export.ps1`。
+- **脚本化构建**：`Unity.exe -batchmode -quit -projectPath Client -executeMethod <namespace.method> -logFile <path>`。
+
+## 硬约束
+
+每次任务都适用，违反即视为事故（共 13 条，上限 15 条）。
+
+1. 服务端 `Server/Game.Server` 只引用 BCL、NuGet 包和 `Shared/`，禁止引用 `UnityEngine`、`UnityEditor`。
+2. `Shared/Runtime` 必须是纯 C#，不出现 `UnityEngine`、`Fantasy` 或平台 API。
+3. 协议只写在 `Tools/Protocol/NetworkProtocol`；两端 `Generated/` 禁止手改，必须使用同一次导出的结果。
+4. 迁移期（T17 完成前）不新增 Mirror 业务代码，不提前删除 Mirror；新功能走 Fantasy 链路。
+5. 验证 = 编译通过 + 正常入口启动 + 日志无异常；不主动创建或运行任何功能测试（自动化测试、手工玩法检查、多人验收），除非用户明确要求。
+6. 交付前删除本任务的临时测试、验证脚本及其 Unity `.meta`。
+7. 新建或生成的项目脚本必须写中文注释，细则见 [编码规范](项目文档/agent/编码规范.md)。
+8. 完成代码改动后，最终回复必须按模板输出「变更导览」，见 [变更导览](项目文档/agent/变更导览.md)。
+9. 修改 AssetBundle 加载、缓存或引用计数前先读 [AB包管理器](项目文档/AB包管理器.md)，包名与 `AssetBundleManager` 保持一致。
+10. 不提交 Unity 生成目录（`Library/`、`Temp/`、`Logs/`、`Build/` 等）和本地部署凭据。
+11. 新增推测性防御分支前，先说明触发条件、后果和额外复杂度并征得用户同意。
+12. 出包、发布、回滚、切服按 [出包与发布流程](项目文档/Skills/出包与发布流程.md) 执行，不凭记忆。
+13. 新增模块或功能时，同步更新 [项目架构与模块介绍](项目文档/项目架构与模块介绍.md) 和受影响的 `项目文档/` 文档。
+
+## 专题文档
+
+任务涉及对应主题时再读。
+
+| 文档 | 何时读 |
+| --- | --- |
+| [编码规范](项目文档/agent/编码规范.md) | 写或改任何 C# 代码前 |
+| [验证与测试](项目文档/agent/验证与测试.md) | 交付代码改动前 |
+| [变更导览](项目文档/agent/变更导览.md) | 代码改动后的最终回复 |
+| [提交与文档维护](项目文档/agent/提交与文档维护.md) | 提交、发 PR、更新文档时 |
+| [当前阶段约束](项目文档/agent/当前阶段约束.md) | 涉及网络、服务端入口、场景或迁移任务时 |
+| [项目架构与模块介绍](项目文档/项目架构与模块介绍.md) | 找代码入口、加模块、确认模块依赖时 |
+| [AB包管理器](项目文档/AB包管理器.md) | 改 AssetBundle 加载、缓存、引用计数时 |
+| [角色生成与运行时组装](项目文档/角色生成与运行时组装.md) | 改角色或敌人的外观装配时 |
+| [事件中心](项目文档/事件中心.md) | 接入或修改跨模块通知时 |
+| [AI行为树](项目文档/AI行为树.md)、[敌人系统设计](项目文档/敌人系统设计.md) | 改敌人 AI 或敌人系统时 |
+| [Fantasy迁移计划](项目文档/Fantasy迁移计划.md)、[Fantasy联机迁移方案](项目文档/Fantasy联机迁移方案.md) | 执行迁移任务或改协议、同步设计时 |
+| [Tools/deploy/README.md](Tools/deploy/README.md) | 查部署参数和服务器目录约定时 |
+
+## 维护本文件
+
+- 新规则先写进对应专题文档，并标明来源与过期条件；只有每次任务都适用、或违反即出事故的规则才进入「硬约束」，硬约束总数不超过 15 条。硬约束放在专题索引之前，不要埋到文件中部。
+- 通用技能（`.agents/skills/`）或工具默认习惯与本文件或专题文档冲突时，以项目指令为准。
+- 每个迁移里程碑或大版本前审计一次：删除过期规则、去重、核对矛盾。
