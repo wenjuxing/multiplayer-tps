@@ -21,7 +21,7 @@ description: FPSGame-Y1 的 Unity 出包（Linux Server 服务端 / Windows 客�
 | Unity 版本 | **6000.3.6f1**（安装于 `D:\Class_Unity\6000.3.6f1`，Unity Hub 管理） |
 | 服务端构建平台 | Build Profiles → **Linux Server**；Scripting Backend **Mono** |
 | 客户端构建平台 | **仅 Windows**（本项目只做 PC 端，不出 Android / iOS） |
-| 场景列表 | **启用** `Client/Assets/Scenes/FantasyMain.unity`（第 0 位）与 `Client/Assets/Scenes/FantasyTest.unity`；`TestScene.unity` 已废弃并禁用（仅用于关卡导出） |
+| 场景列表 | **启用** `Client/Assets/Scenes/FantasyMain.unity`（第 0 位）与 `Client/Assets/Scenes/FantasyTest.unity`；`FantasyArena` 是专用关卡源且不参与构建，`TestScene` 暂作 T17.2 回滚材料保持禁用 |
 | 服务端输出目录 | `Client\Build\LinuxServer\`（`FPSGame-Y1.x86_64` + `FPSGame-Y1_Data\`） |
 | 客户端输出目录 | `Client\Build\WindowsClient\`（历史遗留：`ClientDemo\`、`ServerDemo\`） |
 | 服务端网络 | Fantasy-Next + KCP（UDP 20000）；本地服务端由根目录 `server.bat` 启动（读取 `FPSGAME_MYSQL`） |
@@ -89,7 +89,7 @@ description: FPSGame-Y1 的 Unity 出包（Linux Server 服务端 / Windows 客�
    ```
 2. **输出目录固定走面板/脚本**：面板已把客户端固定到 `Client\Build\WindowsClient`、服务端固定到
    `Client\Build\LinuxServer`，不再手点目录框（选错会把 Windows/Linux 产物混在一起）。
-3. **确认场景列表**没被改：启用 `FantasyMain`（第 0 位）与 `FantasyTest`，`TestScene` 保持禁用（面板底部实时显示当前列表）。
+3. **确认场景列表**没被改：启用 `FantasyMain`（第 0 位）与 `FantasyTest`，`TestScene` 保持禁用；专用关卡源 `FantasyArena` 不加入构建（面板底部实时显示当前列表）。
 
 ---
 

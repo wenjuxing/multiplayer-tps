@@ -7,7 +7,7 @@ await new Game_Server_AssemblyInitializer().Initialize();
 // 关卡文件缺失或损坏时直接退出，避免以空关卡启动后出现难以定位的移动问题。
 try
 {
-    LevelLoader.Load("TestScene");
+    LevelLoader.Load("FantasyArena");
 }
 catch (Exception exception)
 {

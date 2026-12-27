@@ -18,8 +18,8 @@ public static class LevelCollisionExporter
     // 服务端关卡文件相对仓库根目录的目录。
     private const string ServerLevelsRelativeDirectory = "Server/Game.Server/Data/Levels";
 
-    // 批处理导出时使用的场景路径。
-    private const string TestScenePath = "Assets/Scenes/TestScene.unity";
+    // 批处理导出时使用的专用关卡源场景路径。
+    private const string FantasyArenaScenePath = "Assets/Scenes/Levels/FantasyArena.unity";
 
     // 场景中找不到 Spawn 时使用的默认出生点。
     private static readonly Vector3 DefaultSpawn = new Vector3(0f, 1f, 0f);
@@ -34,10 +34,10 @@ public static class LevelCollisionExporter
         ExportCurrentScene();
     }
 
-    // 批处理入口：打开 TestScene 后导出，供命令行重复生成关卡文件。
-    public static void ExportTestSceneBatch()
+    // 批处理入口：打开 FantasyArena 后导出，供命令行重复生成关卡文件。
+    public static void ExportFantasyArenaBatch()
     {
-        EditorSceneManager.OpenScene(TestScenePath, OpenSceneMode.Single);
+        EditorSceneManager.OpenScene(FantasyArenaScenePath, OpenSceneMode.Single);
         if (!ExportCurrentScene())
         {
             throw new InvalidOperationException("Level collision export failed.");

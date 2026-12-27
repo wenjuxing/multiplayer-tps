@@ -12,7 +12,7 @@ namespace FPSGame.Client
     public sealed class FantasyBootstrap : MonoBehaviour
     {
         // 关卡文件名，与服务端 Data/Levels 下的导出文件一致
-        private const string LevelSceneName = "TestScene";
+        private const string LevelSceneName = "FantasyArena";
 
         // 本地服务端地址与端口，与服务端 Fantasy.jsonc 的 KCP 端口一致
         private const string ServerHost = "127.0.0.1";

@@ -8,7 +8,8 @@ FPSGame-Y1 是使用 Unity 6（`6000.3.6f1`）客户端和 .NET 10（`net10.0`�
 | --- | --- |
 | `FantasyMain` | 当前主入口场景（Build Settings 首场景），由 `FantasyBootstrap` 驱动登录、对局与断线重连的单场景三态流程，界面为 `FPSGame.Client.Fantasy` 的 IMGUI。 [场景](../Client/Assets/Scenes/FantasyMain.unity) · [构建设置](../Client/ProjectSettings/EditorBuildSettings.asset) |
 | `FantasyTest` | Fantasy 调试场景，内容与主场景相同，保留用于调试。 [场景](../Client/Assets/Scenes/FantasyTest.unity) |
-| `TestScene` | 旧 Mirror 场景，已废弃：构建中禁用，仅保留 `Plane`、`Main Camera`、`Directional Light` 与 `EnemySpawnPoint_enemy_01` 作为关卡数据导出源，T17 删除。 [场景](../Client/Assets/Scenes/TestScene.unity) |
+| `FantasyArena` | 当前专用关卡源：包含 `Plane`、`Main Camera`、`Directional Light` 与 `EnemySpawnPoint_enemy_01`，不参与运行构建，由关卡导出器生成双端 `FantasyArena.json`。 [场景](../Client/Assets/Scenes/Levels/FantasyArena.unity) |
+| `TestScene` | 旧 Mirror 场景，T17.1 期间作为回滚材料保留并禁用构建，不再承担当前导出或运行时加载职责，T17.2 删除。 [场景](../Client/Assets/Scenes/TestScene.unity) |
 | `ResTestDemo` | 在编辑器中验证资源下载的辅助场景（使用 `BundleDownloader`），不参与主链路。 [场景](../Client/Assets/Scenes/ResTestDemo.unity) |
 
 ## 2. 总体架构
@@ -52,7 +53,7 @@ flowchart LR
 
 | 模块 | 职责 |
 | --- | --- |
-| `FantasyBootstrap` | 单场景状态机（登录 / 对局 / 断线）：登录成功后加载 `StreamingAssets/Levels/TestScene.json` 初始化预测、视图、战斗与 HUD；断线清理世界并显示重连覆盖层；内存中保留账号与密码用于手动重连，不写盘不打日志。 [FantasyBootstrap.cs](../Client/Assets/Scripts/Fantasy/FantasyBootstrap.cs) |
+| `FantasyBootstrap` | 单场景状态机（登录 / 对局 / 断线）：登录成功后加载 `StreamingAssets/Levels/FantasyArena.json` 初始化预测、视图、战斗与 HUD；断线清理世界并显示重连覆盖层；内存中保留账号与密码用于手动重连，不写盘不打日志。 [FantasyBootstrap.cs](../Client/Assets/Scripts/Fantasy/FantasyBootstrap.cs) |
 | `Net/FantasyConnection` | 管理 Fantasy Session 生命周期与登录请求，转发快照、敌人事件与断线通知，映射登录错误文案，断线后支持复用重连并隔离旧会话回调。 [FantasyConnection.cs](../Client/Assets/Scripts/Fantasy/Net/FantasyConnection.cs) |
 | `Net/InputSampler`、`PredictedPlayer` | 30 Hz 采样移动输入并发送，使用共享 `PlayerMotor`/`CollisionWorld` 做本地预测、回滚与帧间插值；死亡隐藏本地角色外观。 [InputSampler.cs](../Client/Assets/Scripts/Fantasy/Net/InputSampler.cs) · [PredictedPlayer.cs](../Client/Assets/Scripts/Fantasy/Net/PredictedPlayer.cs) |
 | `Net/SnapshotBuffer`、`EntityViewManager`、`RemotePlayerView`、`RemoteEnemyView` | 维护快照缓冲与 120 ms 插值，按远端玩家/敌人创建、更新和销毁外观视图，处理敌人受击/死亡/攻击事件。 [EntityViewManager.cs](../Client/Assets/Scripts/Fantasy/Net/EntityViewManager.cs) |
@@ -70,7 +71,7 @@ flowchart LR
 | --- | --- |
 | `Program.cs`、`World/GameSceneLifecycle` | 启动 Fantasy Game Scene，创建会话、世界模拟与账号服务；以 5 ms 轮询加真实时间累计驱动精确 30 Hz 逻辑 tick 与 50 ms 快照。 [GameSceneLifecycle.cs](../Server/Game.Server/World/GameSceneLifecycle.cs) |
 | `Handlers`、`Sessions/SessionPlayer` | 登录、输入、开火三个 `C2G_*` 请求处理器；`SessionPlayer` 保存会话内的 `PlayerId`/`Account`/角色编号并在断开时清理。 [C2G_LoginRequestHandler.cs](../Server/Game.Server/Handlers/C2G_LoginRequestHandler.cs) |
-| `World` | `WorldSimulation` 维护在线玩家、输入队列、快照广播、死亡/3 秒复活与敌人事件；`LevelLoader`/`LevelCollision` 从 `Data/Levels/TestScene.json` 构建碰撞世界；`PlayerState` 保存玩家权威状态。 [WorldSimulation.cs](../Server/Game.Server/World/WorldSimulation.cs) |
+| `World` | `WorldSimulation` 维护在线玩家、输入队列、快照广播、死亡/3 秒复活与敌人事件；`LevelLoader`/`LevelCollision` 从 `Data/Levels/FantasyArena.json` 构建碰撞世界；`PlayerState` 保存玩家权威状态。 [WorldSimulation.cs](../Server/Game.Server/World/WorldSimulation.cs) |
 | `Combat` | `WeaponState` 读取共享 `WeaponConfig` 管理弹药、冷却与换弹；`HitDetection` 按胶囊与射线结算玩家/敌人/场景命中。 [WeaponState.cs](../Server/Game.Server/Combat/WeaponState.cs) · [HitDetection.cs](../Server/Game.Server/Combat/HitDetection.cs) |
 | `AI` | `EnemySpawner` 按关卡刷新点生成并轮换补充敌人（上限 5、间隔 5 秒），`MeleeEnemyAI` 实现巡逻/追击/攻击状态机，`EnemyState` 保存敌人权威状态。 [MeleeEnemyAI.cs](../Server/Game.Server/AI/MeleeEnemyAI.cs) |
 | `Accounts` | 纯 C# MySQL 账号服务：`AccountService`、`PasswordHasher`（BCrypt 工作因子 12）、`LoginAttemptLimiter`、`PlayerAccountRepository`（参数化 SQL）与 `AccountServiceFactory`（读取 `FPSGAME_MYSQL`）。 [AccountService.cs](../Server/Game.Server/Accounts/AccountService.cs) |
@@ -101,7 +102,7 @@ flowchart LR
 | `Server/Game.Server` | 纯 C# Fantasy 服务端：`World` 模拟、`Combat` 战斗、`AI` 敌人、`Accounts` MySQL 账号、`Handlers` 协议处理器、`Generated` 协议代码 |
 | `Shared/Runtime` | 双端共享纯 C# 代码：配置、碰撞/移动模拟、关卡 DTO、账号规则与敌人枚举 |
 | `Client/Assets/GameAssets`、`Client/Assets/Fantasy/Resources`、`Client/Assets/Resources` | 模型、动画与外观资源；`Fantasy/Resources/ShotEffect` 开火特效模板；`Resources/Icon/crosshair-022.png` 准星精灵；`Resources/Configs`、`Resources/UI` 保留目录 |
-| `Client/Assets/StreamingAssets/Levels`、`Server/Game.Server/Data/Levels` | 两端的 `TestScene.json` 关卡数据（由 `LevelCollisionExporter` 从 `TestScene` 导出） |
+| `Client/Assets/StreamingAssets/Levels`、`Server/Game.Server/Data/Levels` | 两端的 `FantasyArena.json` 当前关卡数据（由 `LevelCollisionExporter` 从 `FantasyArena` 导出）；旧 `TestScene.json` 仅保留到 T17.2 删除 |
 | `Client/Assets/StreamingAssets/PC` | 本地构建的 AssetBundle 产物（gitignore，不提交） |
 | `Client/Assets/Scenes`、`ProjectSettings`、`Packages` | 场景、构建设置和 Unity 包依赖 |
 | `Client/Assets/Mirror` | 仓库内置的 Mirror 框架源码与传输（仅等待 T17 删除） |
@@ -109,14 +110,14 @@ flowchart LR
 
 ### Fantasy 客户端主场景与界面
 
-`FantasyMain` 由 `FantasyBootstrap` 在单场景内维护「登录 / 对局 / 断线」三态：登录前由 `LoginForm` 显示对齐原登录面板的 IMGUI 表单；登录成功后加载 `StreamingAssets/Levels/TestScene.json` 进入对局，由 `HitMarkerUI`（优先 `Resources/Icon/crosshair-022` 精灵，缺失时回退程序绘制）与 `HealthHUD`（血量及屏幕中央阵亡/复活倒计时）绘制界面；断线时清理世界并显示 `DisconnectOverlay`，提供「重连」与「返回登录」，登录成功后的账号密码仅在内存保留用于手动重连，不写盘、不打日志。界面全部由 `FPSGame.Client.Fantasy` 的 IMGUI 类绘制，不依赖旧 `Assembly-CSharp` 的 `LoginPanel`/`PanelRunTimeBattle`（二者已随 T16 删除）或 Mirror。 [FantasyBootstrap.cs](../Client/Assets/Scripts/Fantasy/FantasyBootstrap.cs) · [LoginForm.cs](../Client/Assets/Scripts/Fantasy/Presentation/LoginForm.cs) · [DisconnectOverlay.cs](../Client/Assets/Scripts/Fantasy/Presentation/DisconnectOverlay.cs) · [HitMarkerUI.cs](../Client/Assets/Scripts/Fantasy/Presentation/HitMarkerUI.cs) · [HealthHUD.cs](../Client/Assets/Scripts/Fantasy/Presentation/HealthHUD.cs)
+`FantasyMain` 由 `FantasyBootstrap` 在单场景内维护「登录 / 对局 / 断线」三态：登录前由 `LoginForm` 显示对齐原登录面板的 IMGUI 表单；登录成功后加载 `StreamingAssets/Levels/FantasyArena.json` 进入对局，由 `HitMarkerUI`（优先 `Resources/Icon/crosshair-022` 精灵，缺失时回退程序绘制）与 `HealthHUD`（血量及屏幕中央阵亡/复活倒计时）绘制界面；断线时清理世界并显示 `DisconnectOverlay`，提供「重连」与「返回登录」，登录成功后的账号密码仅在内存保留用于手动重连，不写盘、不打日志。界面全部由 `FPSGame.Client.Fantasy` 的 IMGUI 类绘制，不依赖旧 `Assembly-CSharp` 的 `LoginPanel`/`PanelRunTimeBattle`（二者已随 T16 删除）或 Mirror。 [FantasyBootstrap.cs](../Client/Assets/Scripts/Fantasy/FantasyBootstrap.cs) · [LoginForm.cs](../Client/Assets/Scripts/Fantasy/Presentation/LoginForm.cs) · [DisconnectOverlay.cs](../Client/Assets/Scripts/Fantasy/Presentation/DisconnectOverlay.cs) · [HitMarkerUI.cs](../Client/Assets/Scripts/Fantasy/Presentation/HitMarkerUI.cs) · [HealthHUD.cs](../Client/Assets/Scripts/Fantasy/Presentation/HealthHUD.cs)
 
 ### 常见改动入口
 
 | 改动 | 从哪里开始 |
 | --- | --- |
 | 增加角色外观 | 在 `HeroCatalog` 配置角色 ID、外观和 Avatar，并核对 `HeroConfig` 的 `HeroId`/`PrefabAddress`。 [角色目录](../Client/Assets/GameAssets/Heros/HeroCatalog.asset) · [HeroConfig.cs](../Shared/Runtime/Config/HeroConfig.cs) |
-| 增加敌人类型 | 在 `EnemyCatalog` 添加 `enemyId`、视觉和 Avatar，在 `EnemyConfig` 添加数值，并在关卡导出的 `TestScene` 放置 `EnemySpawnPoint`。 [敌人目录](../Client/Assets/GameAssets/Enemys/EnemyCatalog.asset) · [EnemyConfig.cs](../Shared/Runtime/Config/EnemyConfig.cs) |
+| 增加敌人类型 | 在 `EnemyCatalog` 添加 `enemyId`、视觉和 Avatar，在 `EnemyConfig` 添加数值，并在关卡源 `FantasyArena` 放置 `EnemySpawnPoint`。 [敌人目录](../Client/Assets/GameAssets/Enemys/EnemyCatalog.asset) · [EnemyConfig.cs](../Shared/Runtime/Config/EnemyConfig.cs) |
 | 调整移动、转向或相机 | 修改 `Shared/Runtime/Simulation/PlayerMotor.cs` 与 `Client/Assets/Scripts/Fantasy/Net/PredictedPlayer.cs`；相机偏移与俯仰在 `FantasyBootstrap.cs`。 [PlayerMotor.cs](../Shared/Runtime/Simulation/PlayerMotor.cs) |
 | 调整武器伤害和开火间隔 | 修改 `Shared/Runtime/Config/WeaponConfig.cs`，服务端 `WeaponState`/`HitDetection` 与客户端表现读取同一配置。 [WeaponConfig.cs](../Shared/Runtime/Config/WeaponConfig.cs) |
 | 调整登录规则 | 修改 `Shared/Runtime/Auth/AccountRules.cs`，确认服务端 `AccountService` 与客户端 `LoginForm` 提示一致。 [AccountRules.cs](../Shared/Runtime/Auth/AccountRules.cs) |
@@ -141,9 +142,9 @@ flowchart LR
 
 ## 4. 构建与验证
 
-- **本地运行** · 在 Unity 中打开主场景 `FantasyMain`，进入 Play 后通过登录面板连接本地 Fantasy 服务端（双击根目录 `server.bat`，需要环境变量 `FPSGAME_MYSQL`）；`FantasyTest` 为同内容调试场景；`TestScene` 已废弃且不参与构建，仅作为关卡数据导出源保留。若本地未生成角色资源包，先执行 `Tools > Build AssetBundles` 输出到 `Client/Assets/StreamingAssets/PC/`。
+- **本地运行** · 在 Unity 中打开主场景 `FantasyMain`，进入 Play 后通过登录面板连接本地 Fantasy 服务端（双击根目录 `server.bat`，需要环境变量 `FPSGAME_MYSQL`）；`FantasyTest` 为同内容调试场景；`FantasyArena` 是专用关卡源且不参与构建，`TestScene` 仅作为 T17.2 回滚材料保留。若本地未生成角色资源包，先执行 `Tools > Build AssetBundles` 输出到 `Client/Assets/StreamingAssets/PC/`。
 - **账号登录配置** · 服务端只读环境变量 `FPSGAME_MYSQL`（连接串格式见 [Tools/deploy/README.md](../Tools/deploy/README.md)）；缺失时服务端保持运行，登录返回“服务暂不可用”。
 - **AssetBundle** · Unity 菜单 `Tools > Build AssetBundles` 将 `heros`、`weapons`、`player_anim`、`enemys` 等包写入 `Client/Assets/StreamingAssets/PC/`。 [构建脚本](../Client/Assets/Editor/Build/BuildAssetBundles.cs)
-- **关卡导出** · Unity 菜单 `Tools/Fantasy/Export Level Collision` 导出当前场景（批处理为 `TestScene`）并同时写入客户端与服务端 JSON。 [导出器](../Client/Assets/Editor/LevelCollisionExporter.cs)
-- **客户端和服务端出包** · `Tools > FPSGame-Y1` 提供 Windows 客户端和 Linux Dedicated Server 的出包入口，构建场景取自 Build Settings 的启用场景（`FantasyMain`、`FantasyTest`；`TestScene` 禁用），输出分别位于 `Build/WindowsClient/` 和 `Build/LinuxServer/`。 [出包工具](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) · [出包工具实现](../Client/Assets/Editor/Build/FPSGameBuild.cs) · [出包流程](Skills/build-and-release.md)
+- **关卡导出** · Unity 菜单 `Tools/Fantasy/Export Level Collision` 导出当前场景（批处理打开 `FantasyArena`）并同时写入客户端与服务端 JSON。 [导出器](../Client/Assets/Editor/LevelCollisionExporter.cs)
+- **客户端和服务端出包** · `Tools > FPSGame-Y1` 提供 Windows 客户端和 Linux Dedicated Server 的出包入口，构建场景取自 Build Settings 的启用场景（`FantasyMain`、`FantasyTest`；`FantasyArena` 为关卡源且不参与构建，`TestScene` 禁用），输出分别位于 `Build/WindowsClient/` 和 `Build/LinuxServer/`。 [出包工具](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) · [出包工具实现](../Client/Assets/Editor/Build/FPSGameBuild.cs) · [出包流程](Skills/build-and-release.md)
 - **验证口径** · 客户端以 Unity Console 无 `error CS`/未处理异常、`FantasyMain` 可登录进入对局为准；服务端以 `dotnet build Server/FPSGame.Server.sln` 与启动日志 `Startup Complete` 为准。详见 [验证与测试](agent/verification-and-testing.md)。

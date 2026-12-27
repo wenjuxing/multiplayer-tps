@@ -9,6 +9,7 @@
 - 确认编译通过：Unity 侧看 Console 无编译错误；服务端执行 `dotnet build Server/Game.Server`。
 - 启动正常入口（Unity 编辑器 Play、`server.bat` 等），确认没有运行时错误或异常。
 - 在 Unity Console 或服务端日志中检查报错与异常。
+- 代理可以直接操作 Unity 编辑器执行项目导入、编译、场景操作和打包；可脚本化的步骤优先使用 `Unity.exe -batchmode -executeMethod`，不因属于编辑器操作而默认等待用户。
 
 ## 功能测试的边界
 

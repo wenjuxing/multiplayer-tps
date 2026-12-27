@@ -6,12 +6,12 @@
 
 - 多人联机 FPS：Unity 6（`6000.3.6f1`）客户端（`Client/`）+ .NET 10（`net10.0`）纯 C# 服务端（`Server/Game.Server`），使用 Fantasy-Next `1.0.5` 和 KCP。
 - 双端共享纯 C# 代码在 `Shared/Runtime`（Unity 包 `com.fpsgame.shared`，服务端直接编译同一份源码）。协议单一来源 `Tools/Protocol`，由 `Tools/Protocol/export.ps1` 导出到两端 `Generated/`。
-- 正在从 Mirror 迁移到 Fantasy：新链路（`Client/Assets/Scripts/Fantasy` + `Server/Game.Server`）已完成 T01–T15；旧 Mirror 业务代码与场景引用已在 T16 移除，仅保留 `Client/Assets/Mirror` 框架目录待 T17 删除。阶段细节见 [当前阶段约束](docs/agent/current-phase-constraints.md)。
+- 正在从 Mirror 迁移到 Fantasy：新链路（`Client/Assets/Scripts/Fantasy` + `Server/Game.Server`）已完成 T01–T16；T17.1 已将当前关卡源切换为 `FantasyArena`，旧 `TestScene`、旧关卡 JSON 与 `Client/Assets/Mirror` 暂作 T17.2 的回滚和清理材料保留。阶段细节见 [当前阶段约束](docs/agent/current-phase-constraints.md)。
 - 架构总览：[项目架构与模块介绍](docs/architecture-overview.md)。
 
 ## 快速开始
 
-- **编辑器**：用 Unity `6000.3.6f1` 打开 `Client/`，进入 `Client/Assets/Scenes/FantasyMain.unity` 按 Play；调试场景为 `FantasyTest.unity`，资源验证场景为 `ResTestDemo.unity`；`TestScene.unity` 已废弃，仅用于关卡数据导出。
+- **编辑器**：用 Unity `6000.3.6f1` 打开 `Client/`，进入 `Client/Assets/Scenes/FantasyMain.unity` 按 Play；调试场景为 `FantasyTest.unity`，资源验证场景为 `ResTestDemo.unity`；当前关卡源为 `Scenes/Levels/FantasyArena.unity`，`TestScene.unity` 仅保留作 T17.2 回滚材料。
 - **本地服务端**：双击根目录 `server.bat`（等价于 `dotnet run --project Server\Game.Server\Game.Server.csproj -c Debug`）；需要环境变量 `FPSGAME_MYSQL`，缺失时服务端仍可启动，但登录返回「服务暂不可用」。
 - **服务端构建**：`dotnet build Server/Game.Server`。
 - **AssetBundle**：Unity 菜单 `Tools > Build AssetBundles`，输出 `Client/Assets/StreamingAssets/PC/`。
@@ -22,7 +22,7 @@
 
 ## 硬约束
 
-每次任务都适用，违反即视为事故（共 13 条，上限 15 条）。
+每次任务都适用，违反即视为事故（共 14 条，上限 15 条）。
 
 1. 服务端 `Server/Game.Server` 只引用 BCL、NuGet 包和 `Shared/`，禁止引用 `UnityEngine`、`UnityEditor`。
 2. `Shared/Runtime` 必须是纯 C#，不出现 `UnityEngine`、`Fantasy` 或平台 API。
@@ -37,6 +37,7 @@
 11. 新增推测性防御分支前，先说明触发条件、后果和额外复杂度并征得用户同意。
 12. 出包、发布、回滚、切服按 [出包与发布流程](docs/Skills/build-and-release.md) 执行，不凭记忆。
 13. 新增模块或功能时，同步更新 [项目架构与模块介绍](docs/architecture-overview.md) 和受影响的 `docs/` 文档。
+14. 代理可以直接操作 Unity 编辑器；脚本化操作优先使用 `-batchmode -executeMethod`，不得仅因属于编辑器操作而改为等待用户完成。
 
 ## 专题文档
 

@@ -4,7 +4,7 @@ MultiPlayer-TPS 是一个使用 Unity 6（`6000.3.6f1`）和 C# 开发的多人�
 
 ## 本地体验
 
-用 Unity 打开 [FantasyMain](Client/Assets/Scenes/FantasyMain.unity)，进入 Play Mode 后通过登录面板连接本地服务端；[FantasyTest](Client/Assets/Scenes/FantasyTest.unity) 为同内容调试场景。若本地尚未构建角色资源包，先运行 `Tools > Build AssetBundles`。启动 .NET 本地服务端可双击仓库根目录 `server.bat`（读取用户环境变量 `FPSGAME_MYSQL`；缺失时服务端仍可启动，但登录返回“服务暂不可用”）。`TestScene` 已废弃，仅作为关卡数据导出源保留。架构与模块说明见 [项目架构与模块介绍](docs/architecture-overview.md)。
+用 Unity 打开 [FantasyMain](Client/Assets/Scenes/FantasyMain.unity)，进入 Play Mode 后通过登录面板连接本地服务端；[FantasyTest](Client/Assets/Scenes/FantasyTest.unity) 为同内容调试场景。若本地尚未构建角色资源包，先运行 `Tools > Build AssetBundles`。启动 .NET 本地服务端可双击仓库根目录 `server.bat`（读取用户环境变量 `FPSGAME_MYSQL`；缺失时服务端仍可启动，但登录返回“服务暂不可用”）。当前关卡数据源为 [FantasyArena](Client/Assets/Scenes/Levels/FantasyArena.unity)；旧 `TestScene` 暂作 T17.2 回滚材料保留。架构与模块说明见 [项目架构与模块介绍](docs/architecture-overview.md)。
 
 ## 构建
 
