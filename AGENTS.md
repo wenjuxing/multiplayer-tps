@@ -6,7 +6,7 @@
 
 - 多人联机 FPS：Unity 6（`6000.3.6f1`）客户端（`Client/`）+ .NET 10（`net10.0`）纯 C# 服务端（`Server/Game.Server`），使用 Fantasy-Next `1.0.5` 和 KCP。
 - 双端共享纯 C# 代码在 `Shared/Runtime`（Unity 包 `com.fpsgame.shared`，服务端直接编译同一份源码）。协议单一来源 `Tools/Protocol`，由 `Tools/Protocol/export.ps1` 导出到两端 `Generated/`。
-- 联机链路已迁移到 Fantasy：`Client/Assets/Scripts/Fantasy` + `Server/Game.Server` 完成 T01–T17.1，T17.2 已完成 Mirror 框架、旧关卡、项目引用与远程发布残留清理及干净 worktree 构建验证，等待人工回归与 T17 完成记录；T18/T19 尚未开始。阶段细节见 [当前阶段约束](docs/agent/current-phase-constraints.md)。
+- 联机链路已迁移到 Fantasy：`Client/Assets/Scripts/Fantasy` + `Server/Game.Server` 完成 T01–T17，工程仅保留 Fantasy-Next 联网链路；T18 Linux 发布与部署、T19 16 人性能基线与验收尚未开始。阶段细节见 [当前阶段约束](docs/agent/current-phase-constraints.md)。
 - 架构总览：[项目架构与模块介绍](docs/architecture-overview.md)。
 
 ## 快速开始

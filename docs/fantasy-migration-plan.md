@@ -52,7 +52,7 @@
 | T14 | P4 | 敌人与 AI 迁移 | T10, T12 | [x] |
 | T15 | P4 | Fantasy 主场景完整对局 | T09, T11, T12, T13, T14 | [x] |
 | T16 | P4 | 移除旧 Mirror 业务代码与场景引用 | T15 | [x] |
-| T17 | P4 | 删除 Mirror 框架并全量回归 | T16 | [ ] |
+| T17 | P4 | 删除 Mirror 框架并全量回归 | T16 | [x] |
 | T18 | P5 | Linux 发布与部署流程 | T17 | [ ] |
 | T19 | P5 | 16 人性能基线与验收 | T18 | [ ] |
 
@@ -857,11 +857,13 @@ try {
 
 ---
 
-## T17 删除 Mirror 框架并全量回归（T17.1 已完成，T17.2 待验收）
+## T17 删除 Mirror 框架并全量回归（已完成）
 
-> 当前进度：T17.1「提取 FantasyArena 关卡数据源」已完成并通过验收；T17.2 的源码、场景、模板、宏、项目引用和当前文档清理已完成，候选 `90369af` 已通过独立干净 worktree 的首次导入、服务端与客户端构建、正常入口启动和旧关卡缺失检查，待人工回归与完成记录。T17 整体仍未完成。
+> 当前进度：T17.1 与 T17.2 均已完成并通过验收；T17.2 验证候选为 `90369af`。T17 已关闭，下一任务为 T18，T19 尚未开始。
 
 **T17.1 执行记录（2026-12-27）：** 已在 Unity 中用 `AssetDatabase.CopyAsset` 从清理后的 `TestScene` 创建 `Client/Assets/Scenes/Levels/FantasyArena.unity`，新旧场景 `.meta` GUID 分别为 `4a5414ddf5a0c9947aacfc61cb2e9189` 与 `4a2a295040be29f4daf306efacb377d9`，场景内容一致，`EnemySpawnPoint_enemy_01` 继续引用任务前的脚本 GUID `6e9d3b1f7a2c4e8890b4d6f8a0c2e4f7`；Build Settings 仍只启用 `FantasyMain` 与 `FantasyTest`，`FantasyArena` 和 `TestScene` 均不参与构建。`LevelCollisionExporter` 的批处理路径与入口改为 `FantasyArenaScenePath` / `ExportFantasyArenaBatch`，Unity 批处理输出 `[Level] exported FantasyArena: boxes=1 capsules=0 enemySpawns=1 spawn=(0,1,0)`，生成客户端 `StreamingAssets/Levels/FantasyArena.json` 与服务端 `Data/Levels/FantasyArena.json`；两份文件一致，且按 `float32` 数值语义与旧 `TestScene.json` 等价，刷新点仅由 `0.86128`/`1.67986` 重新输出为 `0.8612800240516663`/`1.67985999584198`。客户端 `FantasyBootstrap.LevelSceneName` 与服务端 `Program` 在同一提交切换到 `FantasyArena`，没有 `TestScene.json` 运行时回退；旧 `TestScene`、两端 `TestScene.json` 与 `Client/Assets/Mirror` 均保留到 T17.2。项目规则同步允许代理直接操作 Unity Editor，并优先使用 `-batchmode -executeMethod`。验证：Unity `6000.3.6f1` 批处理编译成功，日志无 `error CS` 或未处理异常；`dotnet build Server/Game.Server/Game.Server.csproj` 0 警告 0 错误；服务端正常启动日志含 `Level FantasyArena loaded: boxes=1 capsules=0 spawn=(0,1,0)`、`[World] simulation started boxes=1 capsules=0 enemySpawns=1 logic=30Hz snapshot=50ms` 与 `Process:1 Startup Complete SceneCount:1`；Unity 编辑器客户端与 Windows 构建客户端均输出 `[Fantasy] Client started`；AssetBundle 与 Windows 非 Development 客户端重新构建成功，包内 `FantasyArena.json` 与源文件哈希一致，无构建错误；协议、两端 `Generated/**`、包清单、共享玩法配置、部署配置和 Unity 生成目录均未改动；OpenSpec 严格校验通过。用户确认登录、移动、射击、敌人战斗、受伤/阵亡/复活及断线重连人工验收通过，无 Missing Script、资源加载失败或持续异常。提交：`feat(level): 提取 FantasyArena 关卡源`。下一步：从该提交后的干净工作区执行 `remove-mirror-framework`，完成 T17.2 后才能勾选 T17。
+
+**T17.2 执行记录（2026-12-27）：** `956a496` 删除 `Client/Assets/Mirror/**`、Mirror 脚本模板、旧 `TestScene` 与双端 `TestScene.json`，清理 `MIRROR*`/`EDGEGAP_PLUGIN_SERVERS` 宏、Build Settings 旧场景项和失真的远程发布文档；`90369af` 补齐验证阶段发现的残留，从 `Server/FPSGame.Server.sln` 移除 13 个 Mirror/旧传输生成项目引用，清理本机旧生成 `.csproj` 与旧 Windows 包内 `TestScene.json`，并将 `Tools/deploy/README.md` 改为 T18 前旧资产边界。验证候选 `90369af` 在独立干净 worktree 中完成 Unity `6000.3.6f1` 首次导入，退出码 0，日志无 `error CS`、Missing Script 或未处理异常；干净导入仅生成当前 Fantasy/Shared 与保留工具的项目文件。`dotnet build Server/Game.Server/Game.Server.csproj` 0 警告 0 错误；AssetBundle 构建成功；Windows 非 Development 客户端构建成功（56.4s），产物包含 `FantasyArena.json`、不包含 `TestScene.json`；服务端在临时备用端口正常启动，日志含 `Level FantasyArena loaded: boxes=1 capsules=0 spawn=(0,1,0)`、`[World] simulation started boxes=1 capsules=0 enemySpawns=1 logic=30Hz snapshot=50ms`、`Process:1 Startup Complete SceneCount:1`，停止后端口释放；Windows 客户端启动输出 `[Fantasy] Client started`，无启动异常。静态检查确认无 Mirror 目录、模板、有效项目引用或旧关卡文件，OpenSpec 严格校验通过；用户确认登录、移动、射击、命中并击杀敌人、受伤/阵亡/复活及 Windows 客户端断线重连人工验收通过，两端无 Missing Script、资源加载失败或持续异常。临时验证 worktree、日志与相关进程已清理。下一任务为 T18，T18/T19 均未开始。
 
 **目标：** 删除 `Assets/Mirror`、旧场景与残留资源，确认工程只依赖 Fantasy。
 
