@@ -20,7 +20,7 @@
 - v1 范围：最多 16 人；逻辑 30 Hz、快照 20 Hz；保留走/跑、重力与贴地；**不做**跳跃、蹲伏、载具。
 - 不新增自动化测试（包括 Unity Test Runner），验证方式为编译 + 控制台日志 + 手工联机验收；如需测试，单独提出。
 - 每个任务单独提交，提交信息用中文，例如 `feat(server): 接入 Fantasy 本地 KCP 服务`。
-- 不修改与本任务无关的已暂存改动；不提前删除 Mirror，直到 T16/T17。
+- 不修改与本任务无关的已暂存改动。
 - 代理可以直接操作 Unity 编辑器完成安装包、程序集注册、建场景、导入、编译、AssetBundle 和出包；可脚本化的操作优先使用 `-batchmode -executeMethod`，不得仅因属于编辑器操作而等待用户。仅在需要账号或凭据、无法自动判断的视觉结果或编辑器异常无法安全恢复时请用户介入。
 
 ## 执行规则
@@ -857,9 +857,9 @@ try {
 
 ---
 
-## T17 删除 Mirror 框架并全量回归（T17.1 已完成，T17.2 待开始）
+## T17 删除 Mirror 框架并全量回归（T17.1 已完成，T17.2 待验收）
 
-> 当前进度：T17.1「提取 FantasyArena 关卡数据源」已完成并通过验收；T17.2「删除 Mirror 与旧关卡残留」待从干净工作区开始。T17 整体仍未完成。
+> 当前进度：T17.1「提取 FantasyArena 关卡数据源」已完成并通过验收；T17.2「删除 Mirror 与旧关卡残留」的源码、场景、模板、宏和当前文档清理已实施，待从候选提交建立干净 worktree 完成首次导入、构建与人工回归。T17 整体仍未完成。
 
 **T17.1 执行记录（2026-12-27）：** 已在 Unity 中用 `AssetDatabase.CopyAsset` 从清理后的 `TestScene` 创建 `Client/Assets/Scenes/Levels/FantasyArena.unity`，新旧场景 `.meta` GUID 分别为 `4a5414ddf5a0c9947aacfc61cb2e9189` 与 `4a2a295040be29f4daf306efacb377d9`，场景内容一致，`EnemySpawnPoint_enemy_01` 继续引用任务前的脚本 GUID `6e9d3b1f7a2c4e8890b4d6f8a0c2e4f7`；Build Settings 仍只启用 `FantasyMain` 与 `FantasyTest`，`FantasyArena` 和 `TestScene` 均不参与构建。`LevelCollisionExporter` 的批处理路径与入口改为 `FantasyArenaScenePath` / `ExportFantasyArenaBatch`，Unity 批处理输出 `[Level] exported FantasyArena: boxes=1 capsules=0 enemySpawns=1 spawn=(0,1,0)`，生成客户端 `StreamingAssets/Levels/FantasyArena.json` 与服务端 `Data/Levels/FantasyArena.json`；两份文件一致，且按 `float32` 数值语义与旧 `TestScene.json` 等价，刷新点仅由 `0.86128`/`1.67986` 重新输出为 `0.8612800240516663`/`1.67985999584198`。客户端 `FantasyBootstrap.LevelSceneName` 与服务端 `Program` 在同一提交切换到 `FantasyArena`，没有 `TestScene.json` 运行时回退；旧 `TestScene`、两端 `TestScene.json` 与 `Client/Assets/Mirror` 均保留到 T17.2。项目规则同步允许代理直接操作 Unity Editor，并优先使用 `-batchmode -executeMethod`。验证：Unity `6000.3.6f1` 批处理编译成功，日志无 `error CS` 或未处理异常；`dotnet build Server/Game.Server/Game.Server.csproj` 0 警告 0 错误；服务端正常启动日志含 `Level FantasyArena loaded: boxes=1 capsules=0 spawn=(0,1,0)`、`[World] simulation started boxes=1 capsules=0 enemySpawns=1 logic=30Hz snapshot=50ms` 与 `Process:1 Startup Complete SceneCount:1`；Unity 编辑器客户端与 Windows 构建客户端均输出 `[Fantasy] Client started`；AssetBundle 与 Windows 非 Development 客户端重新构建成功，包内 `FantasyArena.json` 与源文件哈希一致，无构建错误；协议、两端 `Generated/**`、包清单、共享玩法配置、部署配置和 Unity 生成目录均未改动；OpenSpec 严格校验通过。用户确认登录、移动、射击、敌人战斗、受伤/阵亡/复活及断线重连人工验收通过，无 Missing Script、资源加载失败或持续异常。提交：`feat(level): 提取 FantasyArena 关卡源`。下一步：从该提交后的干净工作区执行 `remove-mirror-framework`，完成 T17.2 后才能勾选 T17。
 

@@ -7,7 +7,7 @@ namespace FPSGame.Client
     // 绘制与现有登录界面视觉一致的 IMGUI 登录表单，收集用户名密码并显示状态与错误文案。
     public sealed class LoginForm
     {
-        // 面板基准尺寸，按 1080p 参考高度缩放，与现有 TestScene 登录面板一致。
+        // 面板基准尺寸，按 1080p 参考高度缩放，保持原有登录面板视觉比例。
         private const float PanelWidth = 420f;
         private const float PanelHeight = 400f;
         private const float ReferenceHeight = 1080f;
