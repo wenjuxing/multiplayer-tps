@@ -16,7 +16,7 @@
 - **服务端构建**：`dotnet build Server/Game.Server`。
 - **AssetBundle**：Unity 菜单 `Tools > Build AssetBundles`，输出 `Client/Assets/StreamingAssets/PC/`。
 - **出包**：Unity 菜单 `Tools > FPSGame-Y1`（面板快捷键 `Ctrl+Shift+B`），客户端输出 `Client/Build/WindowsClient`，服务端输出 `Client/Build/LinuxServer`。
-- **发布**：`.\Tools\deploy\deploy.ps1`，参数见 [Tools/deploy/README.md](Tools/deploy/README.md)；完整流程见 [出包与发布流程](docs/Skills/build-and-release.md)。
+- **发布**：T18 尚未开始，当前不提供 Fantasy-Next Linux 远端发布；本地出包与当前边界见 [出包与发布流程](docs/Skills/build-and-release.md)。[Tools/deploy/README.md](Tools/deploy/README.md) 中的旧脚本不作为当前流程。
 - **协议导出**：`powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Protocol/export.ps1`。
 - **脚本化构建**：`Unity.exe -batchmode -quit -projectPath Client -executeMethod <namespace.method> -logFile <path>`。
 
@@ -52,7 +52,7 @@
 | [项目架构与模块介绍](docs/architecture-overview.md) | 找代码入口、加模块、确认模块依赖时 |
 | [AB包管理器](docs/asset-bundle-manager.md) | 改 AssetBundle 加载、缓存、引用计数时 |
 | [Fantasy迁移计划](docs/fantasy-migration-plan.md)、[Fantasy联机迁移方案](docs/fantasy-migration-design.md) | 执行迁移任务或改协议、同步设计时 |
-| [Tools/deploy/README.md](Tools/deploy/README.md) | 查部署参数和服务器目录约定时 |
+| [Tools/deploy/README.md](Tools/deploy/README.md) | 查 T18 前旧部署资产边界与本地数据库初始化时 |
 
 ## 维护本文件
 
