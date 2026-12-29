@@ -52,7 +52,8 @@ flowchart LR
 
 | 模块 | 职责 |
 | --- | --- |
-| `FantasyBootstrap` | 单场景状态机（登录 / 对局 / 断线）：登录成功后加载 `StreamingAssets/Levels/FantasyArena.json` 初始化预测、视图、战斗与 HUD；断线清理世界并显示重连覆盖层；内存中保留账号与密码用于手动重连，不写盘不打日志。 [FantasyBootstrap.cs](../Client/Assets/Scripts/Fantasy/FantasyBootstrap.cs) |
+| `FantasyBootstrap` | 单场景状态机（登录 / 对局 / 断线）：启动时只解析一次服务器地址并供首次登录和重连复用；登录成功后加载 `StreamingAssets/Levels/FantasyArena.json` 初始化预测、视图、战斗与 HUD；断线清理世界并显示重连覆盖层；内存中保留账号与密码用于手动重连，不写盘不打日志。 [FantasyBootstrap.cs](../Client/Assets/Scripts/Fantasy/FantasyBootstrap.cs) |
+| `Config/ClientNetworkConfig`、`Net/ServerEndpointResolver` | 默认连接 `127.0.0.1:20000`；配置资产提供默认地址，Windows 包或编辑器启动参数 `-server host:port` 可覆盖，非法值记录警告并回退配置默认值。 [配置脚本](../Client/Assets/Scripts/Fantasy/Config/ClientNetworkConfig.cs) · [解析器](../Client/Assets/Scripts/Fantasy/Net/ServerEndpointResolver.cs) · [配置资产](../Client/Assets/Fantasy/Resources/ClientNetworkConfig.asset) |
 | `Net/FantasyConnection` | 管理 Fantasy Session 生命周期与登录请求，转发快照、敌人事件与断线通知，映射登录错误文案，断线后支持复用重连并隔离旧会话回调。 [FantasyConnection.cs](../Client/Assets/Scripts/Fantasy/Net/FantasyConnection.cs) |
 | `Net/InputSampler`、`PredictedPlayer` | 30 Hz 采样移动输入并发送，使用共享 `PlayerMotor`/`CollisionWorld` 做本地预测、回滚与帧间插值；死亡隐藏本地角色外观。 [InputSampler.cs](../Client/Assets/Scripts/Fantasy/Net/InputSampler.cs) · [PredictedPlayer.cs](../Client/Assets/Scripts/Fantasy/Net/PredictedPlayer.cs) |
 | `Net/SnapshotBuffer`、`EntityViewManager`、`RemotePlayerView`、`RemoteEnemyView` | 维护快照缓冲与 120 ms 插值，按远端玩家/敌人创建、更新和销毁外观视图，处理敌人受击/死亡/攻击事件。 [EntityViewManager.cs](../Client/Assets/Scripts/Fantasy/Net/EntityViewManager.cs) |
@@ -96,14 +97,14 @@ flowchart LR
 | `Client/Assets/Scripts/Fantasy` | Fantasy 客户端主链路（`FPSGame.Client.Fantasy`）：`FantasyBootstrap` 状态流转、`Net` 连接/预测/远端视图、`Presentation` 外观与 IMGUI 界面、`Characters` 目录与动画、`Level` 刷新点标记、`Generated` 协议代码 |
 | `Client/Assets/Scripts/Shared/Assets` | 通用 AssetBundle 加载、缓存和释放（旧流程共用工具，保留） |
 | `Client/Assets/Scripts/Client/Resources/Demo` | `BundleDownloader` 资源下载演示脚本 |
-| `Client/Assets/Editor` | 出包面板与构建执行（`Build/`）、AssetBundle 构建、关卡碰撞导出（`LevelCollisionExporter`） |
+| `Client/Assets/Editor` | Windows 客户端出包面板与构建执行（`Build/`）、AssetBundle 构建、关卡碰撞导出（`LevelCollisionExporter`） |
 | `Server/Game.Server` | 纯 C# Fantasy 服务端：`World` 模拟、`Combat` 战斗、`AI` 敌人、`Accounts` MySQL 账号、`Handlers` 协议处理器、`Generated` 协议代码 |
 | `Shared/Runtime` | 双端共享纯 C# 代码：配置、碰撞/移动模拟、关卡 DTO、账号规则与敌人枚举 |
-| `Client/Assets/GameAssets`、`Client/Assets/Fantasy/Resources`、`Client/Assets/Resources` | 模型、动画与外观资源；`Fantasy/Resources/ShotEffect` 开火特效模板；`Resources/Icon/crosshair-022.png` 准星精灵；`Resources/Configs`、`Resources/UI` 保留目录 |
+| `Client/Assets/GameAssets`、`Client/Assets/Fantasy/Resources`、`Client/Assets/Resources` | 模型、动画与外观资源；`Fantasy/Resources/ClientNetworkConfig.asset` 客户端默认服务器地址；`Fantasy/Resources/ShotEffect` 开火特效模板；`Resources/Icon/crosshair-022.png` 准星精灵；`Resources/Configs`、`Resources/UI` 保留目录 |
 | `Client/Assets/StreamingAssets/Levels`、`Server/Game.Server/Data/Levels` | 两端的 `FantasyArena.json` 当前关卡数据（由 `LevelCollisionExporter` 从 `FantasyArena` 导出） |
 | `Client/Assets/StreamingAssets/PC` | 本地构建的 AssetBundle 产物（gitignore，不提交） |
 | `Client/Assets/Scenes`、`ProjectSettings`、`Packages` | 场景、构建设置和 Unity 包依赖 |
-| `Tools/Protocol`、`Tools/deploy` | 协议源与导出脚本、部署脚本 |
+| `Tools/Protocol`、`Tools/deploy` | 协议源与导出脚本、.NET 服务端发布与部署脚本 |
 
 ### Fantasy 客户端主场景与界面
 
@@ -119,9 +120,10 @@ flowchart LR
 | 调整武器伤害和开火间隔 | 修改 `Shared/Runtime/Config/WeaponConfig.cs`，服务端 `WeaponState`/`HitDetection` 与客户端表现读取同一配置。 [WeaponConfig.cs](../Shared/Runtime/Config/WeaponConfig.cs) |
 | 调整登录规则 | 修改 `Shared/Runtime/Auth/AccountRules.cs`，确认服务端 `AccountService` 与客户端 `LoginForm` 提示一致。 [AccountRules.cs](../Shared/Runtime/Auth/AccountRules.cs) |
 | 配置数据库连接串 | 设置环境变量 `FPSGAME_MYSQL`，由服务端 `AccountServiceFactory` 读取；不把凭据写入仓库。 [AccountServiceFactory.cs](../Server/Game.Server/Accounts/AccountServiceFactory.cs) |
-| 切换服务端地址 | 当前 Fantasy 客户端在 `FantasyBootstrap` 固定连接 `127.0.0.1:20000`，客户端地址配置留待后续部署任务。 [FantasyBootstrap.cs](../Client/Assets/Scripts/Fantasy/FantasyBootstrap.cs) |
+| 切换服务端地址 | 默认取 `Fantasy/Resources/ClientNetworkConfig.asset`；启动 Windows 包时追加 `-server host:port` 可临时覆盖，无需修改代码或重新出包。 [ClientNetworkConfig.asset](../Client/Assets/Fantasy/Resources/ClientNetworkConfig.asset) · [ServerEndpointResolver.cs](../Client/Assets/Scripts/Fantasy/Net/ServerEndpointResolver.cs) |
 | 修改协议 | 改 `Tools/Protocol/NetworkProtocol/Outer/*.proto` 后运行 `Tools/Protocol/export.ps1`，不要手改两端 `Generated/`。 [协议导出](../Tools/Protocol/export.ps1) |
-| 出包 | Unity 菜单 `Tools > FPSGame-Y1`（面板快捷键 `Ctrl+Shift+B`），输出 `Client/Build/WindowsClient` 与 `Client/Build/LinuxServer`。 [出包面板](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) |
+| Windows 客户端出包 | Unity 菜单 `Tools > FPSGame-Y1`（面板快捷键 `Ctrl+Shift+B`），输出 `Client/Build/WindowsClient`。 [出包面板](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) |
+| Linux 服务端发布 | 运行 `Tools/deploy/publish-server.ps1`，输出 `Build/ServerLinux/` 与 `Build/ServerLinux.tar.gz`。 [服务端发布](../Tools/deploy/README.md) |
 
 ### 常量放置约定
 
@@ -139,9 +141,11 @@ flowchart LR
 
 ## 4. 构建与验证
 
-- **本地运行** · 在 Unity 中打开主场景 `FantasyMain`，进入 Play 后通过登录面板连接本地 Fantasy 服务端（双击根目录 `server.bat`，需要环境变量 `FPSGAME_MYSQL`）；`FantasyTest` 为同内容调试场景；`FantasyArena` 是专用关卡源且不参与构建。若本地未生成角色资源包，先执行 `Tools > Build AssetBundles` 输出到 `Client/Assets/StreamingAssets/PC/`。
+- **本地运行** · 在 Unity 中打开主场景 `FantasyMain`，进入 Play 后通过登录面板连接本地 Fantasy 服务端（默认 `127.0.0.1:20000`；双击根目录 `server.bat`，需要环境变量 `FPSGAME_MYSQL`）；`FantasyTest` 为同内容调试场景；`FantasyArena` 是专用关卡源且不参与构建。若本地未生成角色资源包，先执行 `Tools > Build AssetBundles` 输出到 `Client/Assets/StreamingAssets/PC/`。
+- **连接部署服务器** · 编辑或修改 `Client/Assets/Fantasy/Resources/ClientNetworkConfig.asset` 可改变默认地址；已有 Windows 包可直接运行 `FPSGame-Y1.exe -server <host>:20000` 覆盖本次连接地址，首次登录与重连复用同一解析结果。
 - **账号登录配置** · 服务端只读环境变量 `FPSGAME_MYSQL`（连接串格式见 [Tools/deploy/README.md](../Tools/deploy/README.md)）；缺失时服务端保持运行，登录返回“服务暂不可用”。
 - **AssetBundle** · Unity 菜单 `Tools > Build AssetBundles` 将 `heros`、`weapons`、`player_anim`、`enemys` 等包写入 `Client/Assets/StreamingAssets/PC/`。 [构建脚本](../Client/Assets/Editor/Build/BuildAssetBundles.cs)
 - **关卡导出** · Unity 菜单 `Tools/Fantasy/Export Level Collision` 导出当前场景（批处理打开 `FantasyArena`）并同时写入客户端与服务端 JSON。 [导出器](../Client/Assets/Editor/LevelCollisionExporter.cs)
-- **客户端和服务端出包** · `Tools > FPSGame-Y1` 提供 Windows 客户端和 Linux Dedicated Server 的出包入口，构建场景取自 Build Settings 的启用场景（`FantasyMain`、`FantasyTest`；`FantasyArena` 为关卡源且不参与构建），输出分别位于 `Build/WindowsClient/` 和 `Build/LinuxServer/`。 [出包工具](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) · [出包工具实现](../Client/Assets/Editor/Build/FPSGameBuild.cs) · [出包流程](Skills/build-and-release.md)
+- **Windows 客户端出包** · `Tools > FPSGame-Y1` 只提供 Windows 客户端出包，构建场景取自 Build Settings 的启用场景（`FantasyMain`、`FantasyTest`；`FantasyArena` 为关卡源且不参与构建），输出位于 `Client/Build/WindowsClient/`。 [出包面板](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) · [出包实现](../Client/Assets/Editor/Build/FPSGameBuild.cs) · [出包流程](Skills/build-and-release.md)
+- **Linux 服务端发布** · 运行 `Tools/deploy/publish-server.ps1` 生成 linux-x64 Release 自包含目录与压缩包，服务器部署与回滚见 [Tools/deploy/README.md](../Tools/deploy/README.md)。
 - **验证口径** · 客户端以 Unity Console 无 `error CS`/未处理异常、`FantasyMain` 可登录进入对局为准；服务端以 `dotnet build Server/FPSGame.Server.sln` 与启动日志 `Startup Complete` 为准。详见 [验证与测试](agent/verification-and-testing.md)。

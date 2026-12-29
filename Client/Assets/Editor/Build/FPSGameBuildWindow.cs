@@ -1,4 +1,4 @@
-// 提供客户端和服务端出包与构建自检
+// 提供 Windows 客户端出包与构建自检
 using System;
 using System.IO;
 using UnityEditor;
@@ -7,11 +7,9 @@ using Debug = UnityEngine.Debug;
 
 public class FPSGameBuildWindow : EditorWindow
 {
-    // 构建输出路径和启动场景，与出包文档保持一致
+    // Windows 客户端输出路径和启动场景，与出包文档保持一致
 
     public const string ProjectRoot = FPSGameBuild.ProjectRoot;
-    public const string ServerOutputDir = FPSGameBuild.ServerOutputDir;
-    public const string ServerExeName = FPSGameBuild.ServerExeName;
     public const string ClientOutputDir = FPSGameBuild.ClientOutputDir;
     public const string ClientExeName = FPSGameBuild.ClientExeName;
     public const string BootScenePath = FPSGameBuild.BootScenePath;
@@ -43,20 +41,6 @@ public class FPSGameBuildWindow : EditorWindow
         BuildClient(new BuildConfig());
     }
 
-    // 用默认配置构建 Linux 服务端
-    [MenuItem("Tools/FPSGame-Y1/打包服务端 (Linux Server) %#s", false, 21)]
-    public static void MenuBuildServer()
-    {
-        BuildServer(new BuildConfig());
-    }
-
-    // 用默认配置依次构建服务端和客户端
-    [MenuItem("Tools/FPSGame-Y1/双端同时出包 (客户端+服务端) %#d", false, 22)]
-    public static void MenuBuildBoth()
-    {
-        BuildBoth(new BuildConfig());
-    }
-
     // 创建并打开出包输出目录
     [MenuItem("Tools/FPSGame-Y1/打开出包输出目录", false, 60)]
     public static void MenuOpenBuildDir()
@@ -75,16 +59,6 @@ public class FPSGameBuildWindow : EditorWindow
     // 构建 Windows 客户端并刷新面板摘要。
     public static bool BuildClient(BuildConfig cfg) {
         return RunBuild(FPSGameBuild.BuildClient, cfg);
-    }
-
-    // 构建 Linux 专用服务端并刷新面板摘要。
-    public static bool BuildServer(BuildConfig cfg) {
-        return RunBuild(FPSGameBuild.BuildServer, cfg);
-    }
-
-    // 依次构建 Linux 服务端和 Windows 客户端并刷新面板摘要。
-    public static bool BuildBoth(BuildConfig cfg) {
-        return RunBuild(FPSGameBuild.BuildBoth, cfg);
     }
 
     // 执行构建入口并更新已打开面板的构建结果。
@@ -145,25 +119,12 @@ public class FPSGameBuildWindow : EditorWindow
                 AllowSwitchPlatform = true,
             };
 
-            // 显示客户端、服务端和双端出包入口
+            // 显示 Windows 客户端构建入口
             string clientPath = ClientOutputDir + "/" + ClientExeName;
-            string serverPath = ServerOutputDir + "/" + ServerExeName;
 
-            if (GUILayout.Button(new GUIContent("只出客户端（Windows）\n" + clientPath,
+            if (GUILayout.Button(new GUIContent("打包客户端（Windows）\n" + clientPath,
                     "StandaloneWindows64 / Player，输出到 " + clientPath), GUILayout.Height(44)))
                 BuildClient(cfg);
-
-            if (GUILayout.Button(new GUIContent("只出服务端（Linux Server）\n" + serverPath,
-                    "StandaloneLinux64 / Server，Mono，输出到 " + serverPath + "，之后用 Tools/deploy/deploy.ps1 发布"),
-                    GUILayout.Height(44)))
-                BuildServer(cfg);
-
-            Color oldBg = GUI.backgroundColor;
-            GUI.backgroundColor = new Color(0.6f, 0.85f, 1f);
-            if (GUILayout.Button(new GUIContent("双端同时出包（服务端 → 客户端）",
-                    "先 Linux Server 再 Windows 客户端，自动切换构建平台，一次点完"), GUILayout.Height(52)))
-                BuildBoth(cfg);
-            GUI.backgroundColor = oldBg;
 
             EditorGUILayout.Space(4);
 

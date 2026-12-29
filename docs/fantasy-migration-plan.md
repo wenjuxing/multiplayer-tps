@@ -53,7 +53,7 @@
 | T15 | P4 | Fantasy 主场景完整对局 | T09, T11, T12, T13, T14 | [x] |
 | T16 | P4 | 移除旧 Mirror 业务代码与场景引用 | T15 | [x] |
 | T17 | P4 | 删除 Mirror 框架并全量回归 | T16 | [x] |
-| T18 | P5 | Linux 发布与部署流程 | T17 | [ ] |
+| T18 | P5 | Linux 发布与部署流程 | T17 | [x] |
 | T19 | P5 | 16 人性能基线与验收 | T18 | [ ] |
 
 ---
@@ -891,7 +891,9 @@ try {
 
 ---
 
-## T18 Linux 发布与部署流程
+## T18 Linux 发布与部署流程（已完成）
+
+> 当前进度：T18 已完成并通过目标 Ubuntu/systemd 部署、升级回滚、服务停启、Windows 客户端公网登录与断线重连验收；下一任务 T19 需用户明确同意后再开始。
 
 **目标：** 服务端可发布为 Linux 自包含包，本地与服务器都能按文档启动。
 
@@ -902,26 +904,29 @@ try {
 
 **步骤：**
 
-- [ ] 发布命令：
+- [x] 发布命令：
 
 ```powershell
 dotnet publish Server/Game.Server -c Release -r linux-x64 --self-contained `
   -o Build/ServerLinux
 ```
 
-- [ ] 确认输出包含 `Game.Server`、`Fantasy.jsonc`、`Fantasy.schema.json`、`Data/Levels/*`。
-- [ ] 启动脚本读取环境变量 `FPSGAME_MYSQL` 与 `FPSGAME_OUTER_IP`；不把密钥写进脚本。
-- [ ] 更新部署文档：上传目录、`chmod +x`、`-m Release -p 1`、UDP 20000 放行、日志位置、优雅关闭。
-- [ ] **用户手动操作：** 在目标 Linux 机器按文档启动一次（或确认现有部署流程可复用）。
+- [x] 确认输出包含 `Game.Server`、`Fantasy.jsonc`、`Fantasy.schema.json`、`Data/Levels/*`。
+- [x] 启动脚本读取环境变量 `FPSGAME_MYSQL` 与 `FPSGAME_OUTER_IP`；不把密钥写进脚本。
+- [x] 更新部署文档：上传目录、`chmod +x`、`-m Release -p 1`、UDP 20000 放行、日志位置、优雅关闭。
+- [x] **用户手动操作：** 在目标 Linux 机器按文档启动一次（或确认现有部署流程可复用）。
 
 **验证：**
-- Windows 本机用发布目录的 `Game.Server` 可启动并接受客户端连接。
-- Linux 机器（或 WSL）启动后客户端可登录；`Ctrl+C` 正常关闭。
+- 发布脚本在本机生成完整 linux-x64 自包含包；WSL 与目标 Ubuntu 主机均可启动并输出 `Startup Complete`。
+- Windows 客户端可通过 `-server <host>:20000` 完成云主机登录、断线后重连，以及第二次登录进入世界。
+- 服务停止后 UDP 20000 释放；回滚、回滚回最新版与显式版本切换均通过健康检查。
 - 发布目录中不含 `bin/obj`、源码或本地凭据。
 
 **提交：** `chore(deploy): 增加 Linux 自包含发布流程`
 
 **完成标准：** 一条命令产出可部署包，文档可让新机器独立启动。
+
+**T18 执行记录（2026-12-30）：** 新增 `Tools/deploy/publish-server.ps1`、生产拓扑模板 `Fantasy.server.jsonc`、`run-server.sh`、无秘密 `server.env.example`，重写 `fpsgame.service`、`deploy.ps1` 与 `deploy-remote.sh`：服务端由 `.NET publish` 生成 linux-x64、Release、自包含 `Build/ServerLinux/` 与 `Build/ServerLinux.tar.gz`，产物检查拒绝源码、`bin/obj`、`.pem`/`.ppk`、调试符号、旧 Unity 服务端文件和疑似连接串；远端采用 `/opt/fpsgame/releases/*`、`current` 软链接、systemd、journald、active + UDP 20000 + `Startup Complete` 健康检查、失败自动回退、显式回滚和版本保留。Unity 出包面板删除 Linux Server 与双端入口，只保留 Windows 客户端；客户端新增 `ClientNetworkConfig` 资产与 `ServerEndpointResolver`，默认 `127.0.0.1:20000`，支持 `-server host:port` 且首次登录与断线重连复用同一地址。目标 Ubuntu 云主机已将旧 Unity 部署备份并迁移到 `/opt/fpsgame/releases/20261227-170149`，`/etc/fpsgame` 保持 `700`，`server.env` 为 `root:root 600`；systemd active，UDP 20000 监听 `0.0.0.0`，TCP 10001 仅监听 `127.0.0.1`。真实验证覆盖 Windows PowerShell 5.1 发布、Linux 部署、升级、自动恢复路径、回滚与回滚回最新版、`systemctl stop/start` 端口释放、Windows 非 Development 客户端公网登录、进入世界、服务端停服后断线以及恢复后重连；客户端日志在两次登录后均出现 `[World] local player ready`，服务端记录两次登录与两次离线。验收期间修复了 `useradd` 参数、`pipefail` 健康检查管道、旧版 `journalctl` 时间戳解析和 `/etc/fpsgame` 权限保持问题。目标机防火墙仅放行 Fantasy 所需 UDP 20000，旧 Mirror UDP 7777 规则已删除；临时测试账号已删除，临时客户端、截图和日志已清理。T18 已完成，T19 尚未开始。
 
 ---
 

@@ -7,7 +7,7 @@
 
 | 文档 | 用途 |
 |---|---|
-| [Skills/build-and-release.md](Skills/build-and-release.md) | 本地出包、构建验收与 T18 前发布边界（人和 AI 都按它执行） |
+| [Skills/build-and-release.md](Skills/build-and-release.md) | Windows 客户端出包、服务端发布、构建验收与当前发布边界（人和 AI 都按它执行） |
 | [asset-bundle-manager.md](asset-bundle-manager.md) | AB 包加载器的核心机制：异步加载、缓存、引用计数、依赖管理、去重、失败处理 |
 | [agent/coding-standards.md](agent/coding-standards.md) | C# 风格与命名、信任边界与防御、判断粒度、中文注释 |
 | [agent/verification-and-testing.md](agent/verification-and-testing.md) | 默认验证三步、功能测试边界与选点、临时脚本清理 |
@@ -23,7 +23,6 @@
 
 ## 常用入口
 
-- **出包**：Unity 菜单 **Tools → FPSGame-Y1**（面板快捷键 **Ctrl+Shift+B**）
-  客户端打包 / 服务端打包 / 双端同时出包 —— 详见
-  [Skills/build-and-release.md](Skills/build-and-release.md) 第 2 节
-- **远端发布**：T18 尚未开始；`Tools/deploy` 中的旧脚本不适用于当前 Fantasy-Next 服务端，边界见 [Skills/build-and-release.md](Skills/build-and-release.md) 第 5 节
+- **客户端出包**：Unity 菜单 **Tools → FPSGame-Y1**（面板快捷键 **Ctrl+Shift+B**）只生成 Windows 客户端 —— 详见 [Skills/build-and-release.md](Skills/build-and-release.md) 第 2 节
+- **服务端发布**：运行 `Tools/deploy/publish-server.ps1` 生成 `Build/ServerLinux/` 与压缩包；SSH 部署、防火墙、日志和回滚见 [Tools/deploy/README.md](../Tools/deploy/README.md)
+- **当前进度**：T18 Linux 发布与部署已完成并验收；T19 未开始，需用户明确同意后再执行。

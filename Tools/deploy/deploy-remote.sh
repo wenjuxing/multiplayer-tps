@@ -1,163 +1,341 @@
 #!/usr/bin/env bash
-# ===========================================================================
-# FPSGame 服务端部署脚本（在服务器上以 root 运行）
-#
-#   sudo bash deploy-remote.sh --tar /tmp/fpsgame-20261003-1530.tar.gz --exe FPSGame-Y1.x86_64
-#   sudo bash deploy-remote.sh --rollback
-#
-# 由 Tools/deploy/deploy.ps1 上传后自动调用；也可以手动执行。
-#
-# 目录约定：
-#   /opt/fpsgame               软链 -> 当前版本（systemd 只认这个路径）
-#   /opt/fpsgame-<时间戳>       每个版本一个独立目录，回滚 = 切软链
-#   /var/log/fpsgame/          服务端日志
-# ===========================================================================
+# 在 Linux 服务器上安装、切换、检查并回滚 Fantasy-Next 服务端版本。
 set -euo pipefail
 
-# 当前版本的软链接、日志路径和部署默认值
-APP_LINK="/opt/fpsgame"
-APP_BASE="/opt/fpsgame"
-LOG_DIR="/var/log/fpsgame"
-RUN_USER="game"
+# 固定部署目录和服务名，与 systemd 模板及部署文档保持一致。
+APP_ROOT="/opt/fpsgame"
+RELEASES_DIR="$APP_ROOT/releases"
+CURRENT_LINK="$APP_ROOT/current"
+ENV_DIR="/etc/fpsgame"
+ENV_FILE="$ENV_DIR/server.env"
+UNIT_FILE="/etc/systemd/system/fpsgame.service"
 SERVICE="fpsgame"
-KEEP=5
-PORT=7777
+PORT="20000"
+RUN_USER="fpsgame"
+
+# 运行参数由 deploy.ps1 或人工命令显式提供。
+ACTION="deploy"
 TAR=""
 UNIT=""
-EXE="FPSGame-Y1.x86_64"
-ACTION="deploy"
+KEEP=5
+TARGET_VERSION=""
 
-# 读取部署参数和回滚选项
+usage() {
+  cat <<'EOF'
+用法：
+  sudo bash deploy-remote.sh --tar <server.tar.gz> [--unit <fpsgame.service>] [--keep <N>]
+  sudo bash deploy-remote.sh --rollback [--version <release-id>] [--keep <N>]
+
+说明：
+  --tar       新版本发布包
+  --unit      安装或更新 systemd 单元模板
+  --rollback  切换到上一版本或 --version 指定的版本
+  --keep      保留最近版本数；0 表示不清理，默认 5
+EOF
+}
+
+# 输出错误并立即退出，避免部署在未知状态下继续。
+fail() {
+  echo "[deploy] 错误：$*" >&2
+  exit 1
+}
+
+# 解析显式参数并检查参数值是否完整。
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --tar)      TAR="${2:?}";      shift 2 ;;
-    --unit)     UNIT="${2:?}";     shift 2 ;;
-    --exe)      EXE="${2:?}";      shift 2 ;;
-    --port)     PORT="${2:?}";     shift 2 ;;
-    --keep)     KEEP="${2:?}";     shift 2 ;;
-    --rollback) ACTION="rollback"; shift ;;
-    -h|--help)  sed -n '2,16p' "$0"; exit 0 ;;
-    *) echo "未知参数：$1" >&2; exit 2 ;;
+    --tar)
+      [[ $# -ge 2 ]] || fail "--tar 缺少文件路径"
+      TAR="$2"
+      shift 2
+      ;;
+    --unit)
+      [[ $# -ge 2 ]] || fail "--unit 缺少文件路径"
+      UNIT="$2"
+      shift 2
+      ;;
+    --rollback)
+      ACTION="rollback"
+      shift
+      ;;
+    --version)
+      [[ $# -ge 2 ]] || fail "--version 缺少版本目录名"
+      TARGET_VERSION="$2"
+      shift 2
+      ;;
+    --keep)
+      [[ $# -ge 2 ]] || fail "--keep 缺少保留数量"
+      KEEP="$2"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      fail "未知参数：$1"
+      ;;
   esac
 done
 
-# 检查部署所需的管理员权限
-if [[ $EUID -ne 0 ]]; then
-  echo "请用 sudo 运行：sudo bash $0 $*" >&2
-  exit 1
+# 部署管理命令需要 root、systemd、网络检查与日志工具。
+[[ $EUID -eq 0 ]] || fail "请使用 sudo 运行本脚本"
+for command in systemctl ss journalctl tar; do
+  command -v "$command" >/dev/null 2>&1 || fail "缺少命令：$command"
+done
+[[ "$KEEP" =~ ^[0-9]+$ ]] || fail "--keep 必须是非负整数"
+[[ -f "$ENV_FILE" ]] || fail "缺少 $ENV_FILE，请先按文档配置环境文件"
+[[ ! -L "$APP_ROOT" ]] ||
+  fail "$APP_ROOT 仍是旧部署软链接；请先在维护窗口停止旧服务并按文档备份旧目录后重试"
+
+if [[ "$ACTION" == "deploy" ]]; then
+  [[ -n "$TAR" && -f "$TAR" ]] || fail "发布包不存在：${TAR:-<未提供>}"
+  [[ -z "$TARGET_VERSION" ]] || fail "--version 只能用于 --rollback"
+  if [[ -n "$UNIT" ]]; then
+    [[ -f "$UNIT" ]] || fail "systemd 单元模板不存在：$UNIT"
+  fi
+else
+  [[ -z "$TAR" ]] || fail "--tar 不能与 --rollback 同时使用"
+  [[ -z "$UNIT" ]] || fail "--unit 不能与 --rollback 同时使用"
 fi
 
-# 准备服务端运行账号和日志目录
+# 创建专用运行账号和根目录，发布文件保持 root 所有并由服务只读执行。
 ensure_runtime() {
-  getent group "$RUN_USER" >/dev/null || groupadd --system "$RUN_USER"
-  id -u "$RUN_USER" >/dev/null 2>&1 || useradd -r -g "$RUN_USER" -s /usr/sbin/nologin "$RUN_USER"
-  mkdir -p "$LOG_DIR"
-  chown "$RUN_USER:$RUN_USER" "$LOG_DIR"
+  getent group "$RUN_USER" >/dev/null 2>&1 || groupadd --system "$RUN_USER"
+  id -u "$RUN_USER" >/dev/null 2>&1 || useradd \
+    --system \
+    --gid "$RUN_USER" \
+    --home-dir "$APP_ROOT" \
+    --shell /usr/sbin/nologin \
+    "$RUN_USER"
+
+  install -d -m 755 "$APP_ROOT" "$RELEASES_DIR"
+  install -d -m 700 "$ENV_DIR"
 }
 
-# 将旧的手动部署目录迁移为版本目录以便创建软链接
-migrate_existing() {
-  if [[ -e "$APP_LINK" && ! -L "$APP_LINK" ]]; then
-    local old="${APP_BASE}-manual-$(date +%Y%m%d-%H%M%S)"
-    echo "检测到 $APP_LINK 是真实目录（手动部署遗留），迁移为 $old"
-    mv "$APP_LINK" "$old"
-  fi
-}
-
-# 安装上传的 systemd 服务配置并刷新
+# 安装或更新 systemd 单元，并确保开机自启。
 install_unit() {
-  [[ -n "$UNIT" && -f "$UNIT" ]] || return 0
-  sed -i 's/\r$//' "$UNIT"          # 防止 CRLF 让 systemd 解析失败
-  install -m 644 "$UNIT" "/etc/systemd/system/${SERVICE}.service"
+  [[ -n "$UNIT" ]] || return 0
+
+  tr -d '\r' < "$UNIT" > "$UNIT_FILE"
+  chown root:root "$UNIT_FILE"
+  chmod 644 "$UNIT_FILE"
   systemctl daemon-reload
-  echo "已更新 /etc/systemd/system/${SERVICE}.service"
+  systemctl enable "$SERVICE" >/dev/null
+  echo "[deploy] 已安装 $UNIT_FILE"
 }
 
-# 获取当前版本软链接指向的目录
-current_version() { readlink -f "$APP_LINK" 2>/dev/null || true; }
-
-# 切到按修改时间排序的第二个版本并重启服务
-rollback() {
-  # 按目录修改时间查找回滚版本
-  local prev
-  prev="$(ls -1dt "${APP_BASE}"-* 2>/dev/null | sed -n '2p' || true)"
-  if [[ -z "$prev" ]]; then
-    echo "没有可回滚的历史版本（${APP_BASE}-* 只有当前一个）" >&2
-    exit 1
-  fi
-  # 切换链接后重启并检查服务状态
-  echo "回滚：$(current_version) -> $prev"
-  ln -sfn "$prev" "$APP_LINK"
-  systemctl restart "$SERVICE"
-  sleep 2
-  systemctl is-active "$SERVICE"
-  echo "回滚完成，当前版本：$(current_version)"
+# 规范化文本脚本并设置可执行位，兼容 Windows 生成的发布包。
+prepare_release() {
+  local release_dir="$1"
+  sed -i 's/\r$//' \
+    "$release_dir/run-server.sh" \
+    "$release_dir/fpsgame.service" \
+    "$release_dir/server.env.example"
+  chmod 755 "$release_dir/Game.Server" "$release_dir/run-server.sh"
 }
 
-# 解包并切换到新版本，随后检查服务和清理旧版本
-deploy() {
-  [[ -n "$TAR" && -f "$TAR" ]] || { echo "找不到部署包：$TAR" >&2; exit 1; }
+# 检查发布包必需的运行文件，缺任一文件都拒绝切换版本。
+validate_release() {
+  local release_dir="$1"
+  local required=(
+    "Game.Server"
+    "Fantasy.jsonc"
+    "Fantasy.schema.json"
+    "Data/Levels/FantasyArena.json"
+    "run-server.sh"
+    "fpsgame.service"
+    "server.env.example"
+  )
 
-  # 创建带时间戳的版本目录并解压部署包
-  local new
-  new="${APP_BASE}-$(date +%Y%m%d-%H%M%S)"
-  echo "解压到 $new"
-  mkdir -p "$new"
-  tar -xzf "$TAR" -C "$new"
+  for relative_path in "${required[@]}"; do
+    if [[ ! -e "$release_dir/$relative_path" ]]; then
+      echo "[deploy] 发布包缺少文件：$relative_path" >&2
+      return 1
+    fi
+  done
+}
 
-  # 检查程序文件并设置运行权限
-  if [[ ! -f "$new/$EXE" ]]; then
-    echo "部署包里没有 $EXE，实际内容：" >&2
-    ls -l "$new" >&2
-    exit 1
+# 读取 current 当前指向的真实版本目录。
+current_target() {
+  if [[ -L "$CURRENT_LINK" ]]; then
+    readlink -f "$CURRENT_LINK" 2>/dev/null || true
+  fi
+}
+
+# 原子切换 current 软链接到指定版本目录。
+switch_current() {
+  ln -sfn "$1" "$CURRENT_LINK"
+}
+
+# 等待 systemd、UDP 20000 和启动日志同时满足，避免只看进程存在。
+wait_for_health() {
+  local start_time="$1"
+  local attempt
+
+  for attempt in $(seq 1 20); do
+    if systemctl is-active --quiet "$SERVICE"; then
+      if ss -lunp 2>/dev/null | grep -E "[:.]${PORT}[[:space:]]" >/dev/null; then
+        if journalctl -u "$SERVICE" --since "@$start_time" -n 200 --no-pager 2>/dev/null |
+            grep -F "Startup Complete" >/dev/null; then
+          return 0
+        fi
+      fi
+    fi
+    sleep 0.5
+  done
+
+  return 1
+}
+
+# 记录本次重启时间，重启服务并执行三项健康检查。
+restart_and_check() {
+  local start_time
+  start_time="$(date +%s)"
+  systemctl restart "$SERVICE" || return 1
+  wait_for_health "$start_time"
+}
+
+# 输出版本、进程、端口和最近日志，便于定位启动失败原因。
+show_failure_logs() {
+  echo "[deploy] 服务健康检查失败，最近日志如下：" >&2
+  systemctl status "$SERVICE" --no-pager -l >&2 || true
+  journalctl -u "$SERVICE" -n 80 --no-pager >&2 || true
+  ss -lunp 2>/dev/null | grep ":${PORT}" >&2 || true
+}
+
+# 按保留数量清理旧版本，但始终保护当前版本和回滚版本。
+prune_versions() {
+  local current_dir="$1"
+  local previous_dir="$2"
+  local current_name previous_name
+  local versions=()
+  local index name
+
+  (( KEEP > 0 )) || return 0
+  mapfile -t versions < <(
+    find "$RELEASES_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r
+  )
+  (( ${#versions[@]} > KEEP )) || return 0
+
+  current_name="$(basename "$current_dir")"
+  previous_name=""
+  if [[ -n "$previous_dir" ]]; then
+    previous_name="$(basename "$previous_dir")"
   fi
 
-  chmod +x "$new/$EXE"
-  chown -R "$RUN_USER:$RUN_USER" "$new"
+  for ((index = KEEP; index < ${#versions[@]}; index++)); do
+    name="${versions[$index]}"
+    [[ "$name" == "$current_name" ]] && continue
+    [[ -n "$previous_name" && "$name" == "$previous_name" ]] && continue
+    echo "[deploy] 清理旧版本：$name"
+    rm -rf -- "$RELEASES_DIR/$name"
+  done
+}
 
-  # 将当前链接指向新版本，重启并检查服务
-  ln -sfn "$new" "$APP_LINK"
-  echo "软链已切换：$APP_LINK -> $(current_version)"
-
-  systemctl restart "$SERVICE"
-  sleep 2
-
-  if ! systemctl is-active --quiet "$SERVICE"; then
-    echo "服务未起来，日志尾部：" >&2
-    tail -n 30 "$LOG_DIR/server.log" 2>/dev/null >&2 || true
-    exit 1
+# 解压新包并切换版本；健康检查失败时自动恢复上一可用版本。
+deploy_release() {
+  local release_id release_dir previous_dir
+  release_id="$(date -u +%Y%m%d-%H%M%S)"
+  release_dir="$RELEASES_DIR/$release_id"
+  if [[ -e "$release_dir" ]]; then
+    release_dir="$RELEASES_DIR/${release_id}-$$"
   fi
-  echo "服务状态：active"
+  previous_dir="$(current_target)"
 
-  # 检查预期 UDP 端口是否正在监听
-  if ss -lunp 2>/dev/null | grep -q ":${PORT}"; then
-    echo "端口检查：UDP ${PORT} 正在监听"
+  mkdir -p "$release_dir"
+  if ! tar --no-same-owner -xzf "$TAR" -C "$release_dir"; then
+    rm -rf -- "$release_dir"
+    fail "解压发布包失败"
+  fi
+
+  prepare_release "$release_dir"
+  if ! validate_release "$release_dir"; then
+    rm -rf -- "$release_dir"
+    fail "发布包校验失败"
+  fi
+
+  switch_current "$release_dir"
+  echo "[deploy] 已切换 current -> $release_dir"
+  if restart_and_check; then
+    echo "[deploy] 新版本启动成功：$(basename "$release_dir")"
+    prune_versions "$release_dir" "$previous_dir"
+    return 0
+  fi
+
+  show_failure_logs
+  if [[ -n "$previous_dir" && -d "$previous_dir" && "$previous_dir" != "$release_dir" ]]; then
+    echo "[deploy] 自动恢复到上一版本：$previous_dir"
+    switch_current "$previous_dir"
+    restart_and_check || echo "[deploy] 上一版本也未能通过健康检查" >&2
+  fi
+  fail "新版本部署失败"
+}
+
+# 选择上一版本或显式版本目录，并在回滚后执行同一套健康检查。
+rollback_release() {
+  local versions=()
+  local current_dir current_name target_name previous_target index
+
+  mapfile -t versions < <(
+    find "$RELEASES_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r
+  )
+  (( ${#versions[@]} > 0 )) || fail "没有可用于回滚的版本目录"
+
+  current_dir="$(current_target)"
+  current_name=""
+  if [[ -n "$current_dir" ]]; then
+    current_name="$(basename "$current_dir")"
+  fi
+
+  target_name="$TARGET_VERSION"
+  if [[ -n "$target_name" ]]; then
+    [[ "$target_name" != */* && "$target_name" != "." && "$target_name" != ".." ]] ||
+      fail "--version 必须是单个版本目录名"
+    [[ -d "$RELEASES_DIR/$target_name" ]] || fail "指定版本不存在：$target_name"
+  elif [[ -z "$current_name" ]]; then
+    target_name="${versions[0]}"
   else
-    echo "警告：没有看到 UDP ${PORT} 监听，检查 $LOG_DIR/server.log" >&2
+    for ((index = 0; index < ${#versions[@]}; index++)); do
+      if [[ "${versions[$index]}" == "$current_name" ]]; then
+        (( index + 1 < ${#versions[@]} )) || fail "当前版本已是最早版本，没有更早版本可回滚"
+        target_name="${versions[$((index + 1))]}"
+        break
+      fi
+    done
+    [[ -n "$target_name" ]] || fail "当前版本不在 releases 目录中，请使用 --version 显式指定"
   fi
 
-  # 按修改时间保留最近的指定数量版本
-  if [[ "$KEEP" -gt 0 ]]; then
-    ls -1dt "${APP_BASE}"-* 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -rf
-    echo "保留的版本："
-    ls -1dt "${APP_BASE}"-* 2>/dev/null | sed 's/^/  /' || true
+  [[ "$target_name" != "$current_name" ]] || fail "目标版本已经是当前版本"
+  previous_target="$CURRENT_LINK"
+  if [[ -n "$current_dir" ]]; then
+    previous_target="$current_dir"
   fi
 
-  # 清理上传的部署包并显示常用维护命令
-  rm -f "$TAR"
-  echo
-  echo "完成。常用命令："
-  echo "  tail -f $LOG_DIR/server.log        看实时日志"
-  echo "  sudo systemctl restart $SERVICE    重启"
-  echo "  sudo systemctl status $SERVICE     状态"
+  switch_current "$RELEASES_DIR/$target_name"
+  echo "[deploy] 回滚 current -> $RELEASES_DIR/$target_name"
+  if restart_and_check; then
+    echo "[deploy] 回滚成功：$target_name"
+    return 0
+  fi
+
+  show_failure_logs
+  if [[ -n "$current_dir" && -d "$current_dir" ]]; then
+    echo "[deploy] 回滚目标失败，恢复原版本：$previous_target"
+    switch_current "$current_dir"
+    restart_and_check || echo "[deploy] 原版本也未能通过健康检查" >&2
+  fi
+  fail "回滚失败"
 }
 
-# 准备运行环境后执行指定的部署或回滚操作
+# 先准备运行环境并安装单元，再按动作执行部署或回滚。
 ensure_runtime
-migrate_existing
 install_unit
 
 case "$ACTION" in
-  deploy)   deploy ;;
-  rollback) rollback ;;
+  deploy)
+    deploy_release
+    ;;
+  rollback)
+    rollback_release
+    ;;
 esac

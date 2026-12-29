@@ -1,4 +1,4 @@
-// 执行 Windows 客户端和 Linux 专用服务端的 Unity 构建流程。
+// 执行 Windows 客户端的 Unity 构建流程。
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -22,10 +22,8 @@ public class FPSGameBuildConfig
 }
 
 internal static class FPSGameBuild {
-    // 两端构建使用的场景和产物路径。
+    // Windows 客户端构建使用的场景和产物路径。
     internal const string ProjectRoot = ".";
-    internal const string ServerOutputDir = "Build/LinuxServer";
-    internal const string ServerExeName = "FPSGame-Y1.x86_64";
     internal const string ClientOutputDir = "Build/WindowsClient";
     internal const string ClientExeName = "FPSGame-Y1.exe";
     internal const string BootScenePath = "Assets/Scenes/FantasyMain.unity";
@@ -44,42 +42,6 @@ internal static class FPSGameBuild {
         return RunSingle("Windows 客户端", cfg,
             BuildTarget.StandaloneWindows64, StandaloneBuildSubtarget.Player,
             ClientOutputDir, ClientExeName);
-    }
-
-    // 构建 Linux 专用服务端
-    internal static bool BuildServer(FPSGameBuildConfig cfg)
-    {
-        return RunSingle("Linux 服务端", cfg,
-            BuildTarget.StandaloneLinux64, StandaloneBuildSubtarget.Server,
-            ServerOutputDir, ServerExeName);
-    }
-
-    // 一次构建 Linux 服务端和 Windows 客户端
-    internal static bool BuildBoth(FPSGameBuildConfig cfg)
-    {
-        if (!PrepareShared(cfg, "双端同时出包"))
-            return false;
-
-        double t0 = EditorApplication.timeSinceStartup;
-
-        // 优先构建服务端，失败时跳过客户端
-        if (!RunSingleCore("Linux 服务端", cfg, BuildTarget.StandaloneLinux64,
-                StandaloneBuildSubtarget.Server, ServerOutputDir, ServerExeName))
-        {
-            FinishShared(t0, "双端出包失败：服务端这一步没过，客户端已跳过。", false, cfg);
-            return false;
-        }
-
-        // 服务端通过后构建 Windows 客户端
-        if (!RunSingleCore("Windows 客户端", cfg, BuildTarget.StandaloneWindows64,
-                StandaloneBuildSubtarget.Player, ClientOutputDir, ClientExeName))
-        {
-            FinishShared(t0, "双端出包部分成功：服务端 OK，客户端失败。", false, cfg);
-            return false;
-        }
-
-        FinishShared(t0, "双端出包完成。", true, cfg);
-        return true;
     }
 
     // 执行单个构建目标的检查、出包和汇总
@@ -128,7 +90,7 @@ internal static class FPSGameBuild {
         if (running.Length > 0)
         {
             bool kill = EditorUtility.DisplayDialog("有旧进程还在跑",
-                "检测到本工程的客户端/服务端进程仍在运行：\n\n    " + string.Join(", ", running) + "\n\n" +
+                "检测到本工程的 Windows 客户端进程仍在运行：\n\n    " + string.Join(", ", running) + "\n\n" +
                 "不结束它们，Unity 会报 “Copying the file failed: 另一个程序正在使用此文件”。\n\n" +
                 "要现在结束这些进程吗？（调试中的客户端会直接关掉）",
                 "结束进程并继续", "我自己去关");
@@ -230,7 +192,7 @@ internal static class FPSGameBuild {
         return true;
     }
 
-    // 按需切换构建平台并设置客户端或服务端子目标
+    // 按需切换到 Windows 客户端构建平台并设置 Player 子目标
     private static bool EnsureBuildTarget(BuildTarget target, StandaloneBuildSubtarget subtarget, bool allowSwitch)
     {
         // 禁止切平台时检查当前平台是否匹配
@@ -242,7 +204,7 @@ internal static class FPSGameBuild {
             return false;
         }
 
-        // 为桌面平台设置客户端或专用服务端子目标
+        // Windows 客户端始终使用 Player 子目标
         if (IsStandalone(target))
             EditorUserBuildSettings.standaloneBuildSubtarget = subtarget;
 
@@ -272,7 +234,7 @@ internal static class FPSGameBuild {
         if (!switched)
         {
             Debug.LogError(string.Format(
-                "[出包] 切换平台失败：{0} → {1}。请确认 Unity Hub 里装了对应模块（Linux Server / Windows Server）。",
+                "[出包] 切换平台失败：{0} → {1}。请确认 Unity Hub 已安装 Windows 64 位 Player 构建模块。",
                 from, target));
             return false;
         }
@@ -284,13 +246,10 @@ internal static class FPSGameBuild {
         return true;
     }
 
-    // 判断是否为桌面构建平台
+    // 判断是否为当前支持的 Windows 客户端构建平台
     private static bool IsStandalone(BuildTarget t)
     {
-        return t == BuildTarget.StandaloneWindows64
-            || t == BuildTarget.StandaloneLinux64
-            || t == BuildTarget.StandaloneWindows
-            || t == BuildTarget.StandaloneOSX;
+        return t == BuildTarget.StandaloneWindows64;
     }
 
     // 读取构建设置中已启用的场景路径

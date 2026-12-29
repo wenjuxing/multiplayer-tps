@@ -14,10 +14,6 @@ namespace FPSGame.Client
         // 关卡文件名，与服务端 Data/Levels 下的导出文件一致
         private const string LevelSceneName = "FantasyArena";
 
-        // 本地服务端地址与端口，与服务端 Fantasy.jsonc 的 KCP 端口一致
-        private const string ServerHost = "127.0.0.1";
-        private const int ServerPort = 20000;
-
         // 登录成功但关卡或角色资源初始化失败时的提示文案
         private const string WorldInitErrorText = "关卡或角色资源加载失败";
 
@@ -43,6 +39,9 @@ namespace FPSGame.Client
 
         // 当前客户端连接，断线后可复用重连，停止 Play 时关闭
         private FantasyConnection connection;
+
+        // 本次运行解析出的服务器地址，首次登录与断线重连共同复用
+        private ServerEndpoint serverEndpoint;
 
         // 登录表单，登录成功后隐藏，返回登录时重新显示
         private LoginForm loginForm;
@@ -95,6 +94,7 @@ namespace FPSGame.Client
             // 使用完整类型名，避免与当前命名空间 FPSGame.Client 冲突
             Fantasy.Client.Start();
             Debug.Log("[Fantasy] Client started");
+            serverEndpoint = ServerEndpointResolver.Resolve();
 
             connection = new FantasyConnection();
             connection.Disconnected += HandleDisconnected;
@@ -114,7 +114,7 @@ namespace FPSGame.Client
             connecting = true;
             try
             {
-                var success = await connection.ConnectAsync(ServerHost, ServerPort, account, password);
+                var success = await connection.ConnectAsync(serverEndpoint.Host, serverEndpoint.Port, account, password);
 
                 // 异步等待期间场景可能已销毁并清理表单，此时不再继续操作表现层
                 if (loginForm == null || state != UiState.Login)
@@ -181,7 +181,8 @@ namespace FPSGame.Client
             disconnectOverlay?.SetConnecting(true);
             try
             {
-                var success = await connection.ConnectAsync(ServerHost, ServerPort, rememberedAccount, rememberedPassword);
+                var success = await connection.ConnectAsync(
+                    serverEndpoint.Host, serverEndpoint.Port, rememberedAccount, rememberedPassword);
 
                 // 异步等待期间场景可能已销毁或界面已切换，此时不再继续操作表现层
                 if (state != UiState.Disconnected || disconnectOverlay == null)

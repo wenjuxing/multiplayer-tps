@@ -1,30 +1,30 @@
 ---
 name: 出包与发布流程
-description: FPSGame-Y1 的 Unity 本地出包、构建自检和当前发布边界。执行 Windows 客户端、Linux Dedicated Server 或 AssetBundle 构建前先读本文件。
+description: FPSGame-Y1 的 Unity Windows 客户端出包、.NET 服务端发布、构建自检与当前发布边界。执行客户端出包、服务端发布或 AssetBundle 构建前先读本文件。
 ---
 
 # 出包与发布标准流程（FPSGame-Y1）
 
 > **给 AI 的调用约定**
 > 1. 用户提出出包、打包或发布需求时，先读本文件。
-> 2. 当前只写明本地产出与验收；Fantasy-Next Linux 远端发布将在 T18 建立。
-> 3. 不引用已经删除的旧网络服务端端口、旧进程或旧发布步骤。
+> 2. Windows 客户端由 Unity 出包，Linux 服务端由 `.NET publish` 发布，两条产物通道相互独立。
+> 3. 不引用已经删除的旧网络服务端端口、旧进程或 Unity Dedicated Server 发布步骤。
 
 ## 1. 当前关键事实
 
 | 项 | 值 |
 | --- | --- |
 | Unity 版本 | **6000.3.6f1**，安装于 `D:\Class_Unity\6000.3.6f1` |
-| 服务端目标 | Build Profiles → **Linux Server**；Scripting Backend **Mono** |
 | 客户端目标 | **Windows 64 位 Player** |
 | 当前构建入口 | `Client/Assets/Scenes/FantasyMain.unity`（第 0 位）；调试入口 `FantasyTest.unity` |
 | 关卡源 | `Client/Assets/Scenes/Levels/FantasyArena.unity`，只负责编辑与导出，不加入 Build Settings |
-| 服务端输出目录 | `Client\Build\LinuxServer\`，固定文件名 `FPSGame-Y1.x86_64` |
 | 客户端输出目录 | `Client\Build\WindowsClient\`，固定文件名 `FPSGame-Y1.exe` |
-| 联网技术 | Fantasy-Next `1.0.5` + KCP；本地服务端使用 UDP 20000 |
+| 服务端发布 | `Tools/deploy/publish-server.ps1`，产出 `Build\ServerLinux\` 与 `Build\ServerLinux.tar.gz` |
+| 服务端运行 | Linux x64 自包含 `Game.Server`，systemd 单进程，UDP 20000 |
+| 联网技术 | Fantasy-Next `1.0.5` + KCP |
 | 本地服务端 | 根目录 `server.bat`，读取环境变量 `FPSGAME_MYSQL` |
-| 客户端地址 | 当前在 `FantasyBootstrap` 固定连接 `127.0.0.1:20000` |
-| 出包工具 | Unity 菜单 **Tools → FPSGame-Y1** |
+| 客户端地址 | 默认取 `Client/Assets/Fantasy/Resources/ClientNetworkConfig.asset`（`127.0.0.1:20000`）；Windows 包可用 `-server host:port` 覆盖，无需重新出包 |
+| 客户端出包工具 | Unity 菜单 **Tools → FPSGame-Y1** |
 
 ## 2. 本地构建
 
@@ -34,24 +34,34 @@ description: FPSGame-Y1 的 Unity 本地出包、构建自检和当前发布边�
 
 产物写入 `Client/Assets/StreamingAssets/PC/`，该目录属于 Unity 忽略产物，不提交 Git。
 
-### 2.2 出包面板
+### 2.2 Windows 客户端出包
 
 面板入口为 `Tools > FPSGame-Y1`，快捷键 `Ctrl+Shift+B`。
 
 | 功能 | 菜单 | 输出 |
 | --- | --- | --- |
 | 客户端打包 | `打包客户端 (Windows)`，`Ctrl+Shift+C` | `Client/Build/WindowsClient/FPSGame-Y1.exe` |
-| 服务端打包 | `打包服务端 (Linux Server)`，`Ctrl+Shift+S` | `Client/Build/LinuxServer/FPSGame-Y1.x86_64` |
-| 双端出包 | `双端同时出包`，`Ctrl+Shift+D` | 先 Linux Server，再 Windows Client |
 
 面板负责：
 
 - 从 Build Settings 读取启用场景，并显示启动场景。
-- 切换目标平台后重新设置 Standalone Player 或 Server 子目标。
+- 切换到 Windows 64 位 Player 目标并设置 Player 子目标。
 - 检查并结束仍占用输出文件的 `FPSGame-Y1` 进程。
 - 输出构建结果、错误数、警告数、大小和输出路径。
 
-面板不提供服务端地址切换。本地客户端当前固定连接 `127.0.0.1:20000`，远端地址配置属于 T18 范围。
+面板不再提供 Unity Linux Server、双端出包或服务端地址切换。
+
+### 2.3 Linux 服务端发布
+
+在仓库根目录执行：
+
+```powershell
+.\Tools\deploy\publish-server.ps1
+```
+
+脚本通过 `dotnet publish` 生成 `linux-x64`、Release、自包含的 `Build/ServerLinux/`，并打包为 `Build/ServerLinux.tar.gz`。产物包含服务端可执行文件、生产 `Fantasy.jsonc`、`Fantasy.schema.json`、关卡数据、启动脚本与 systemd 模板；不包含源码、凭据或 Unity 构建文件。
+
+发布、首次安装、防火墙、日志与回滚步骤见 [Tools/deploy/README.md](../../Tools/deploy/README.md)。
 
 ## 3. 出包前检查
 
@@ -66,7 +76,7 @@ description: FPSGame-Y1 的 Unity 本地出包、构建自检和当前发布边�
 3. 确认 `FantasyArena` 仅作为关卡源，不加入 Build Settings。
 4. 若修改过关卡源，先执行 `Tools > Fantasy/Export Level Collision` 或批处理入口 `LevelCollisionExporter.ExportFantasyArenaBatch`，确认双端 `FantasyArena.json` 已更新。
 5. 若修改过角色、敌人或武器资源，先重新构建 AssetBundle。
-6. 正式验证使用非 Development 客户端；需要更完整调试日志时才使用 Development Build。
+6. 正式客户端验证使用非 Development 构建；需要更完整调试日志时才使用 Development Build。
 
 ## 4. 本地验证
 
@@ -82,8 +92,16 @@ description: FPSGame-Y1 的 Unity 本地出包、构建自检和当前发布边�
    ```
 
 3. 运行 `Tools > FPSGame-Y1 > 打包客户端 (Windows)` 生成 Windows 客户端。
-4. 启动构建产物，确认日志出现 `[Fantasy] Client started`。
+4. 启动构建产物，确认日志出现 `[Fantasy] Client started` 与解析后的 `[Fantasy] Server endpoint ...`。
 5. 检查服务端和客户端日志没有 `error CS`、Missing Script、关卡加载失败或未处理异常。
+
+连接部署服务器时直接运行：
+
+```powershell
+.\FPSGame-Y1.exe -server <host>:20000
+```
+
+命令行地址只影响本次启动，首次登录和断线重连都复用该地址；没有参数时读取 `ClientNetworkConfig.asset` 的默认值。
 
 ### 4.2 人工联机验收
 
@@ -98,7 +116,8 @@ description: FPSGame-Y1 的 Unity 本地出包、构建自检和当前发布边�
 
 ## 5. 当前发布边界
 
-- T17 只完成 Fantasy 联网迁移与旧网络清理，不实现新的远端部署。
-- T18 将建立 Fantasy-Next Linux 服务的自包含发布、服务器目录、服务管理、地址配置、防火墙和回滚流程。
-- 在 T18 完成前，不把 `Tools/deploy` 中的旧发布脚本当作当前服务端的标准流程。
-- 不提交 `Client/Build/`、`Client/Library/`、`Client/Temp/`、`Client/Logs/`、本地部署凭据或私钥。
+- 服务端唯一发布路径是 `Tools/deploy/publish-server.ps1` 生成的 `.NET` 自包含产物。
+- Unity 出包面板只负责 Windows 客户端，不生成 Linux 专用服务端。
+- 部署服务器按 [Tools/deploy/README.md](../../Tools/deploy/README.md) 使用 `/etc/fpsgame/server.env` 提供 `FPSGAME_OUTER_IP` 与 `FPSGAME_MYSQL`，真值不进入仓库或发布包。
+- 远端部署使用独立版本目录和 `/opt/fpsgame/current` 软链接，只放行 UDP 20000；TCP 10001 仅绑定本机。
+- 不提交 `Client/Build/`、`Build/`、`Client/Library/`、`Client/Temp/`、`Client/Logs/`、本地部署凭据或私钥。
