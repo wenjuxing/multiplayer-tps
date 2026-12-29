@@ -1,4 +1,4 @@
-# AB包管理器（FPSGame-Y1）
+# AB包管理器（Multiplayer-TPS）
 
 运行时管理器及其单例基类位于共用资源模块。 [AssetBundleManager](../Client/Assets/Scripts/Shared/Assets/AssetBundleManager.cs) · [SingletonAutoMono](../Client/Assets/Scripts/Shared/Assets/SingletonAutoMono.cs)
 

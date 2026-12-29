@@ -15,9 +15,9 @@
 - **本地服务端**：双击根目录 `server.bat`（等价于 `dotnet run --project Server\Game.Server\Game.Server.csproj -c Debug`）；需要环境变量 `FPSGAME_MYSQL`，缺失时服务端仍可启动，但登录返回「服务暂不可用」。
 - **服务端构建**：`dotnet build Server/Game.Server`。
 - **AssetBundle**：Unity 菜单 `Tools > Build AssetBundles`，输出 `Client/Assets/StreamingAssets/PC/`。
-- **客户端出包**：Unity 菜单 `Tools > FPSGame-Y1`（面板快捷键 `Ctrl+Shift+B`），Windows 包输出 `Client/Build/WindowsClient`。
+- **客户端出包**：Unity 菜单 `Tools > Multiplayer-TPS`（面板快捷键 `Ctrl+Shift+B`），Windows 包输出 `Client/Build/WindowsClient`。
 - **服务端发布**：运行 `.\Tools\deploy\publish-server.ps1`，输出 `Build/ServerLinux/` 与 `Build/ServerLinux.tar.gz`；Linux 部署、防火墙和回滚见 [Tools/deploy/README.md](Tools/deploy/README.md)。
-- **连接部署服务器**：Windows 包可运行 `FPSGame-Y1.exe -server <host>:20000` 覆盖默认地址，无需重新出包。
+- **连接部署服务器**：Windows 包可运行 `Multiplayer-TPS.exe -server <host>:20000` 覆盖默认地址，无需重新出包。
 - **发布流程**：本地出包与发布边界见 [出包与发布流程](docs/Skills/build-and-release.md)。
 - **协议导出**：`powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Protocol/export.ps1`。
 - **脚本化构建**：`Unity.exe -batchmode -quit -projectPath Client -executeMethod <namespace.method> -logFile <path>`。

@@ -123,7 +123,7 @@ sudo ss -ltnp | grep ':10001'
 Windows 包默认读取 `ClientNetworkConfig.asset` 中的本地地址 `127.0.0.1:20000`。连接部署服务器时在启动参数中覆盖，无需重新出包：
 
 ```powershell
-.\FPSGame-Y1.exe -server <服务器地址>:20000
+.\Multiplayer-TPS.exe -server <服务器地址>:20000
 ```
 
 首次登录和断线重连复用同一个启动时解析出的地址。参数缺少主机、缺少端口或端口不在 `1..65535` 时，客户端记录警告并回退到配置资产默认值。

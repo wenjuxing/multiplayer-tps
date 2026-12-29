@@ -1,9 +1,9 @@
 ---
 name: 出包与发布流程
-description: FPSGame-Y1 的 Unity Windows 客户端出包、.NET 服务端发布、构建自检与当前发布边界。执行客户端出包、服务端发布或 AssetBundle 构建前先读本文件。
+description: Multiplayer-TPS 的 Unity Windows 客户端出包、.NET 服务端发布、构建自检与当前发布边界。执行客户端出包、服务端发布或 AssetBundle 构建前先读本文件。
 ---
 
-# 出包与发布标准流程（FPSGame-Y1）
+# 出包与发布标准流程（Multiplayer-TPS）
 
 > **给 AI 的调用约定**
 > 1. 用户提出出包、打包或发布需求时，先读本文件。
@@ -18,13 +18,13 @@ description: FPSGame-Y1 的 Unity Windows 客户端出包、.NET 服务端发布
 | 客户端目标 | **Windows 64 位 Player** |
 | 当前构建入口 | `Client/Assets/Scenes/FantasyMain.unity`（第 0 位）；调试入口 `FantasyTest.unity` |
 | 关卡源 | `Client/Assets/Scenes/Levels/FantasyArena.unity`，只负责编辑与导出，不加入 Build Settings |
-| 客户端输出目录 | `Client\Build\WindowsClient\`，固定文件名 `FPSGame-Y1.exe` |
+| 客户端输出目录 | `Client\Build\WindowsClient\`，固定文件名 `Multiplayer-TPS.exe` |
 | 服务端发布 | `Tools/deploy/publish-server.ps1`，产出 `Build\ServerLinux\` 与 `Build\ServerLinux.tar.gz` |
 | 服务端运行 | Linux x64 自包含 `Game.Server`，systemd 单进程，UDP 20000 |
 | 联网技术 | Fantasy-Next `1.0.5` + KCP |
 | 本地服务端 | 根目录 `server.bat`，读取环境变量 `FPSGAME_MYSQL` |
 | 客户端地址 | 默认取 `Client/Assets/Fantasy/Resources/ClientNetworkConfig.asset`（`127.0.0.1:20000`）；Windows 包可用 `-server host:port` 覆盖，无需重新出包 |
-| 客户端出包工具 | Unity 菜单 **Tools → FPSGame-Y1** |
+| 客户端出包工具 | Unity 菜单 **Tools → Multiplayer-TPS** |
 
 ## 2. 本地构建
 
@@ -36,17 +36,17 @@ description: FPSGame-Y1 的 Unity Windows 客户端出包、.NET 服务端发布
 
 ### 2.2 Windows 客户端出包
 
-面板入口为 `Tools > FPSGame-Y1`，快捷键 `Ctrl+Shift+B`。
+面板入口为 `Tools > Multiplayer-TPS`，快捷键 `Ctrl+Shift+B`。
 
 | 功能 | 菜单 | 输出 |
 | --- | --- | --- |
-| 客户端打包 | `打包客户端 (Windows)`，`Ctrl+Shift+C` | `Client/Build/WindowsClient/FPSGame-Y1.exe` |
+| 客户端打包 | `打包客户端 (Windows)`，`Ctrl+Shift+C` | `Client/Build/WindowsClient/Multiplayer-TPS.exe` |
 
 面板负责：
 
 - 从 Build Settings 读取启用场景，并显示启动场景。
 - 切换到 Windows 64 位 Player 目标并设置 Player 子目标。
-- 检查并结束仍占用输出文件的 `FPSGame-Y1` 进程。
+- 检查并结束仍占用输出文件的 `Multiplayer-TPS` 进程。
 - 输出构建结果、错误数、警告数、大小和输出路径。
 
 面板不再提供 Unity Linux Server、双端出包或服务端地址切换。
@@ -65,7 +65,7 @@ description: FPSGame-Y1 的 Unity Windows 客户端出包、.NET 服务端发布
 
 ## 3. 出包前检查
 
-1. 确认没有残留的 `FPSGame-Y1` 客户端进程占用输出目录。
+1. 确认没有残留的 `Multiplayer-TPS` 客户端进程占用输出目录。
 2. 确认 Build Settings 只启用且依次列出：
 
    ```text
@@ -91,14 +91,14 @@ description: FPSGame-Y1 的 Unity Windows 客户端出包、.NET 服务端发布
    Process:1 Startup Complete SceneCount:1
    ```
 
-3. 运行 `Tools > FPSGame-Y1 > 打包客户端 (Windows)` 生成 Windows 客户端。
+3. 运行 `Tools > Multiplayer-TPS > 打包客户端 (Windows)` 生成 Windows 客户端。
 4. 启动构建产物，确认日志出现 `[Fantasy] Client started` 与解析后的 `[Fantasy] Server endpoint ...`。
 5. 检查服务端和客户端日志没有 `error CS`、Missing Script、关卡加载失败或未处理异常。
 
 连接部署服务器时直接运行：
 
 ```powershell
-.\FPSGame-Y1.exe -server <host>:20000
+.\Multiplayer-TPS.exe -server <host>:20000
 ```
 
 命令行地址只影响本次启动，首次登录和断线重连都复用该地址；没有参数时读取 `ClientNetworkConfig.asset` 的默认值。

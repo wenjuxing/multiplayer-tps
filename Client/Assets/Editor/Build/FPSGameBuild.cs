@@ -25,11 +25,11 @@ internal static class FPSGameBuild {
     // Windows 客户端构建使用的场景和产物路径。
     internal const string ProjectRoot = ".";
     internal const string ClientOutputDir = "Build/WindowsClient";
-    internal const string ClientExeName = "FPSGame-Y1.exe";
+    internal const string ClientExeName = "Multiplayer-TPS.exe";
     internal const string BootScenePath = "Assets/Scenes/FantasyMain.unity";
 
     // 检查和结束残留进程时使用相同的游戏进程名。
-    private static readonly string[] GameProcessNames = { "FPSGame-Y1", "FPSGame_Y1" };
+    private static readonly string[] GameProcessNames = { "Multiplayer-TPS", "FPSGame-Y1", "FPSGame_Y1" };
 
     // 最近一次构建的结果，由出包面板显示。
     internal static string LastBuildSummary { get; private set; } = "";

@@ -1,8 +1,8 @@
-# FPSGame-Y1 项目架构与模块介绍
+# Multiplayer-TPS 项目架构与模块介绍
 
 ## 1. 项目概览
 
-FPSGame-Y1 是使用 Unity 6（`6000.3.6f1`）客户端和 .NET 10（`net10.0`）纯 C# 控制台服务端开发的多人联机 FPS。客户端与服务端通过 Fantasy-Next `1.0.5` 的 KCP 通信：服务端做权威模拟（逻辑 30 Hz、快照 20 Hz），客户端负责输入采样、本地预测、远端插值与表现；协议由 `Tools/Protocol` 单一来源导出；双端共享的移动、碰撞、配置与关卡 DTO 位于纯 C# 的 `Shared/Runtime`。构建目标为 Windows 客户端与 Linux 专用服务端。 [Unity 版本](../Client/ProjectSettings/ProjectVersion.txt) · [Unity 依赖](../Client/Packages/manifest.json)
+Multiplayer-TPS 是使用 Unity 6（`6000.3.6f1`）客户端和 .NET 10（`net10.0`）纯 C# 控制台服务端开发的多人联机 FPS。客户端与服务端通过 Fantasy-Next `1.0.5` 的 KCP 通信：服务端做权威模拟（逻辑 30 Hz、快照 20 Hz），客户端负责输入采样、本地预测、远端插值与表现；协议由 `Tools/Protocol` 单一来源导出；双端共享的移动、碰撞、配置与关卡 DTO 位于纯 C# 的 `Shared/Runtime`。构建目标为 Windows 客户端与 Linux 专用服务端。 [Unity 版本](../Client/ProjectSettings/ProjectVersion.txt) · [Unity 依赖](../Client/Packages/manifest.json)
 
 | 入口 | 用途 |
 | --- | --- |
@@ -122,7 +122,7 @@ flowchart LR
 | 配置数据库连接串 | 设置环境变量 `FPSGAME_MYSQL`，由服务端 `AccountServiceFactory` 读取；不把凭据写入仓库。 [AccountServiceFactory.cs](../Server/Game.Server/Accounts/AccountServiceFactory.cs) |
 | 切换服务端地址 | 默认取 `Fantasy/Resources/ClientNetworkConfig.asset`；启动 Windows 包时追加 `-server host:port` 可临时覆盖，无需修改代码或重新出包。 [ClientNetworkConfig.asset](../Client/Assets/Fantasy/Resources/ClientNetworkConfig.asset) · [ServerEndpointResolver.cs](../Client/Assets/Scripts/Fantasy/Net/ServerEndpointResolver.cs) |
 | 修改协议 | 改 `Tools/Protocol/NetworkProtocol/Outer/*.proto` 后运行 `Tools/Protocol/export.ps1`，不要手改两端 `Generated/`。 [协议导出](../Tools/Protocol/export.ps1) |
-| Windows 客户端出包 | Unity 菜单 `Tools > FPSGame-Y1`（面板快捷键 `Ctrl+Shift+B`），输出 `Client/Build/WindowsClient`。 [出包面板](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) |
+| Windows 客户端出包 | Unity 菜单 `Tools > Multiplayer-TPS`（面板快捷键 `Ctrl+Shift+B`），输出 `Client/Build/WindowsClient`。 [出包面板](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) |
 | Linux 服务端发布 | 运行 `Tools/deploy/publish-server.ps1`，输出 `Build/ServerLinux/` 与 `Build/ServerLinux.tar.gz`。 [服务端发布](../Tools/deploy/README.md) |
 
 ### 常量放置约定
@@ -142,10 +142,10 @@ flowchart LR
 ## 4. 构建与验证
 
 - **本地运行** · 在 Unity 中打开主场景 `FantasyMain`，进入 Play 后通过登录面板连接本地 Fantasy 服务端（默认 `127.0.0.1:20000`；双击根目录 `server.bat`，需要环境变量 `FPSGAME_MYSQL`）；`FantasyTest` 为同内容调试场景；`FantasyArena` 是专用关卡源且不参与构建。若本地未生成角色资源包，先执行 `Tools > Build AssetBundles` 输出到 `Client/Assets/StreamingAssets/PC/`。
-- **连接部署服务器** · 编辑或修改 `Client/Assets/Fantasy/Resources/ClientNetworkConfig.asset` 可改变默认地址；已有 Windows 包可直接运行 `FPSGame-Y1.exe -server <host>:20000` 覆盖本次连接地址，首次登录与重连复用同一解析结果。
+- **连接部署服务器** · 编辑或修改 `Client/Assets/Fantasy/Resources/ClientNetworkConfig.asset` 可改变默认地址；已有 Windows 包可直接运行 `Multiplayer-TPS.exe -server <host>:20000` 覆盖本次连接地址，首次登录与重连复用同一解析结果。
 - **账号登录配置** · 服务端只读环境变量 `FPSGAME_MYSQL`（连接串格式见 [Tools/deploy/README.md](../Tools/deploy/README.md)）；缺失时服务端保持运行，登录返回“服务暂不可用”。
 - **AssetBundle** · Unity 菜单 `Tools > Build AssetBundles` 将 `heros`、`weapons`、`player_anim`、`enemys` 等包写入 `Client/Assets/StreamingAssets/PC/`。 [构建脚本](../Client/Assets/Editor/Build/BuildAssetBundles.cs)
 - **关卡导出** · Unity 菜单 `Tools/Fantasy/Export Level Collision` 导出当前场景（批处理打开 `FantasyArena`）并同时写入客户端与服务端 JSON。 [导出器](../Client/Assets/Editor/LevelCollisionExporter.cs)
-- **Windows 客户端出包** · `Tools > FPSGame-Y1` 只提供 Windows 客户端出包，构建场景取自 Build Settings 的启用场景（`FantasyMain`、`FantasyTest`；`FantasyArena` 为关卡源且不参与构建），输出位于 `Client/Build/WindowsClient/`。 [出包面板](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) · [出包实现](../Client/Assets/Editor/Build/FPSGameBuild.cs) · [出包流程](Skills/build-and-release.md)
+- **Windows 客户端出包** · `Tools > Multiplayer-TPS` 只提供 Windows 客户端出包，构建场景取自 Build Settings 的启用场景（`FantasyMain`、`FantasyTest`；`FantasyArena` 为关卡源且不参与构建），输出位于 `Client/Build/WindowsClient/`。 [出包面板](../Client/Assets/Editor/Build/FPSGameBuildWindow.cs) · [出包实现](../Client/Assets/Editor/Build/FPSGameBuild.cs) · [出包流程](Skills/build-and-release.md)
 - **Linux 服务端发布** · 运行 `Tools/deploy/publish-server.ps1` 生成 linux-x64 Release 自包含目录与压缩包，服务器部署与回滚见 [Tools/deploy/README.md](../Tools/deploy/README.md)。
 - **验证口径** · 客户端以 Unity Console 无 `error CS`/未处理异常、`FantasyMain` 可登录进入对局为准；服务端以 `dotnet build Server/FPSGame.Server.sln` 与启动日志 `Startup Complete` 为准。详见 [验证与测试](agent/verification-and-testing.md)。

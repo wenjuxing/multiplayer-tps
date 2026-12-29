@@ -70,7 +70,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot "fpsgame.service") -Destination 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "server.env.example") -Destination $publishDir -Force
 
 # 发布前拒绝源码、旧 Unity 服务端文件、密钥、调试符号和本机环境文件。
-$forbiddenFileNames = @("server.env", "FPSGame-Y1.x86_64", "UnityPlayer.so")
+$forbiddenFileNames = @("server.env", "Multiplayer-TPS.x86_64", "UnityPlayer.so")
 $forbiddenSuffixes = @(".cs", ".csproj", ".sln", ".slnx", ".pem", ".ppk", ".key", ".pdb")
 $forbiddenDirectories = @("bin", "obj")
 foreach ($file in Get-ChildItem -LiteralPath $publishDir -Recurse -File) {
@@ -124,7 +124,7 @@ foreach ($entry in $archiveEntries) {
     $normalized = $entry.Replace("\", "/")
     if ($normalized -match '(?i)(^|/)(bin|obj)/' -or
         $normalized -match '(?i)\.(cs|csproj|sln|slnx|pem|ppk|key|pdb)$' -or
-        $normalized -match '(?i)/(FPSGame-Y1\.x86_64|UnityPlayer\.so)$' -or
+        $normalized -match '(?i)/(Multiplayer-TPS\.x86_64|UnityPlayer\.so)$' -or
         $normalized -match '(?i)/server\.env$' -or
         $normalized -match '(?i)/[^/]+_Data/$') {
         throw "发布压缩包包含禁止条目：$entry"

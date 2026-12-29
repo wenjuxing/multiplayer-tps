@@ -26,7 +26,7 @@ public class FPSGameBuildWindow : EditorWindow
     //  菜单项
 
     // 打开出包面板
-    [MenuItem("Tools/FPSGame-Y1/出包面板 %#b", false, 1)]
+    [MenuItem("Tools/Multiplayer-TPS/出包面板 %#b", false, 1)]
     public static void OpenWindow()
     {
         FPSGameBuildWindow w = GetWindow<FPSGameBuildWindow>(false, "出包", true);
@@ -35,14 +35,14 @@ public class FPSGameBuildWindow : EditorWindow
     }
 
     // 用默认配置构建 Windows 客户端
-    [MenuItem("Tools/FPSGame-Y1/打包客户端 (Windows) %#c", false, 20)]
+    [MenuItem("Tools/Multiplayer-TPS/打包客户端 (Windows) %#c", false, 20)]
     public static void MenuBuildClient()
     {
         BuildClient(new BuildConfig());
     }
 
     // 创建并打开出包输出目录
-    [MenuItem("Tools/FPSGame-Y1/打开出包输出目录", false, 60)]
+    [MenuItem("Tools/Multiplayer-TPS/打开出包输出目录", false, 60)]
     public static void MenuOpenBuildDir()
     {
         string dir = FPSGameBuild.ToAbsolute("Build");

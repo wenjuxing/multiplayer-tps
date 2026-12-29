@@ -23,6 +23,6 @@
 
 ## 常用入口
 
-- **客户端出包**：Unity 菜单 **Tools → FPSGame-Y1**（面板快捷键 **Ctrl+Shift+B**）只生成 Windows 客户端 —— 详见 [Skills/build-and-release.md](Skills/build-and-release.md) 第 2 节
+- **客户端出包**：Unity 菜单 **Tools → Multiplayer-TPS**（面板快捷键 **Ctrl+Shift+B**）只生成 Windows 客户端 —— 详见 [Skills/build-and-release.md](Skills/build-and-release.md) 第 2 节
 - **服务端发布**：运行 `Tools/deploy/publish-server.ps1` 生成 `Build/ServerLinux/` 与压缩包；SSH 部署、防火墙、日志和回滚见 [Tools/deploy/README.md](../Tools/deploy/README.md)
 - **当前进度**：联机架构迁移 T01–T18 已完成并通过发布验收；T19 性能基线与 16 人验收未开始，需用户明确同意后再执行。
