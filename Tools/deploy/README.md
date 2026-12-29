@@ -83,8 +83,6 @@ sudo chmod 600 /etc/fpsgame/server.env
 
 `-Server`、`-User`、`-KeyPath` 没有默认值，必须显式提供。服务账号和目录由远端脚本创建，首次部署前只需准备 `/etc/fpsgame/server.env`。
 
-如果目标机仍沿用旧 Unity 部署并把 `/opt/fpsgame` 设为软链接或普通目录，应先在维护窗口停止旧服务并把旧 `/opt/fpsgame` 改名备份，确认新流程使用真实目录 `/opt/fpsgame/` 后再首次部署；远端脚本检测到 `/opt/fpsgame` 是软链接时会拒绝部署，不要在新旧目录布局并存时直接切换。
-
 ## 手动解包
 
 不使用 `deploy.ps1` 时，可手动完成同等版本切换。将压缩包上传到目标机后执行：
@@ -118,7 +116,7 @@ sudo ss -lunp | grep ':20000'
 sudo ss -ltnp | grep ':10001'
 ```
 
-预期结果是 UDP 20000 对外监听，TCP `innerPort` 10001 只绑定 `127.0.0.1`。不要为 TCP 10001 添加公网安全组或防火墙规则；从旧 Mirror 服务迁移时应删除原 UDP 7777 放行规则。
+预期结果是 UDP 20000 对外监听，TCP `innerPort` 10001 只绑定 `127.0.0.1`。不要为 TCP 10001 添加公网安全组或防火墙规则。
 
 ## Windows 客户端连接
 

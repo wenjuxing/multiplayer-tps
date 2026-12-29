@@ -13,7 +13,7 @@
 | [agent/verification-and-testing.md](agent/verification-and-testing.md) | 默认验证三步、功能测试边界与选点、临时脚本清理 |
 | [agent/change-brief.md](agent/change-brief.md) | 代码改动后的中文「变更导览」模板、架构图与评审要点约定 |
 | [agent/commit-and-documentation.md](agent/commit-and-documentation.md) | 提交与 PR 规范、文档更新、资源与配置 |
-| [agent/current-phase-constraints.md](agent/current-phase-constraints.md) | Mirror → Fantasy 迁移进度、当前阶段规则与过期条件 |
+| [agent/current-phase-constraints.md](agent/current-phase-constraints.md) | T19 前架构边界、阶段状态与过期条件 |
 
 ## 约定
 
@@ -25,4 +25,4 @@
 
 - **客户端出包**：Unity 菜单 **Tools → FPSGame-Y1**（面板快捷键 **Ctrl+Shift+B**）只生成 Windows 客户端 —— 详见 [Skills/build-and-release.md](Skills/build-and-release.md) 第 2 节
 - **服务端发布**：运行 `Tools/deploy/publish-server.ps1` 生成 `Build/ServerLinux/` 与压缩包；SSH 部署、防火墙、日志和回滚见 [Tools/deploy/README.md](../Tools/deploy/README.md)
-- **当前进度**：T18 Linux 发布与部署已完成并验收；T19 未开始，需用户明确同意后再执行。
+- **当前进度**：联机架构迁移 T01–T18 已完成并通过发布验收；T19 性能基线与 16 人验收未开始，需用户明确同意后再执行。

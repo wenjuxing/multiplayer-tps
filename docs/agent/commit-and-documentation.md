@@ -7,7 +7,7 @@
 ## 提交信息
 
 - 简短、祈使句、说明动作，中文为主，可带 scope 前缀，例如 `feat(player): ...`、`chore: 忽略 StreamingAssets/PC 构建产物`。
-- 一个提交只做一件事，无关改动分开提交；迁移任务按 [Fantasy迁移计划](../fantasy-migration-plan.md) 每个任务单独提交。
+- 一个提交只做一件事，无关改动分开提交。
 
 ## Pull Request
 

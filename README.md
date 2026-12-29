@@ -17,5 +17,4 @@ Windows 客户端通过 Unity 菜单 `Tools > FPSGame-Y1` 构建，输出位于 
 - [项目架构与模块介绍](docs/architecture-overview.md)
 - [AB包管理器](docs/asset-bundle-manager.md)
 - [出包与发布流程](docs/Skills/build-and-release.md)
-- [Fantasy-Next 联机迁移方案](docs/fantasy-migration-design.md)
-- [Fantasy-Next 迁移实施计划](docs/fantasy-migration-plan.md)
+- [当前阶段约束](docs/agent/current-phase-constraints.md)

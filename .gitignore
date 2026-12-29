@@ -159,12 +159,10 @@ Tools/deploy/deploy.local.ps1
 # ===========================================================================
 # 【必须提交】以下内容不要写进本文件，误加会导致工程损坏或协作异常：
 #   Client/Assets/**/*.meta               Unity 的 GUID / 导入设置，丢了引用全断
-#   Client/Assets/**/*.dll                插件库（如 Mirror 的 BouncyCastle dll）
+#   Client/Assets/**/*.dll                插件库
 #   Client/Packages/manifest.json         UPM 依赖清单
 #   Client/Packages/packages-lock.json    依赖版本锁定，保证环境一致
 #   Client/ProjectSettings/**             全部项目设置（含 ProjectVersion.txt）
-#   Client/MirrorExamplesPipelineConverted.txt  Mirror 的"示例管线已转换"标记；
-#                                         提交它可避免队友 clone 后被重复转换
 #   .vscode/                              见上文说明
 #   Tools/StartLocalHttpServer.bat        工程自带工具脚本
 # ===========================================================================

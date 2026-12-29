@@ -6,7 +6,7 @@
 
 - 多人联机 FPS：Unity 6（`6000.3.6f1`）客户端（`Client/`）+ .NET 10（`net10.0`）纯 C# 服务端（`Server/Game.Server`），使用 Fantasy-Next `1.0.5` 和 KCP。
 - 双端共享纯 C# 代码在 `Shared/Runtime`（Unity 包 `com.fpsgame.shared`，服务端直接编译同一份源码）。协议单一来源 `Tools/Protocol`，由 `Tools/Protocol/export.ps1` 导出到两端 `Generated/`。
-- 联机链路已迁移到 Fantasy：`Client/Assets/Scripts/Fantasy` + `Server/Game.Server` 完成 T01–T18，工程仅保留 Fantasy-Next 联网链路并具备 Linux 发布与部署流程；T19 16 人性能基线与验收尚未开始，需用户明确同意后再执行。阶段细节见 [当前阶段约束](docs/agent/current-phase-constraints.md)。
+- 联机链路使用 Fantasy-Next：`Client/Assets/Scripts/Fantasy` + `Server/Game.Server` 是唯一联网实现，已具备 Windows 客户端构建与 Linux 服务端发布部署流程；T19 16 人性能基线与验收尚未开始，需用户明确同意后再执行。阶段细节见 [当前阶段约束](docs/agent/current-phase-constraints.md)。
 - 架构总览：[项目架构与模块介绍](docs/architecture-overview.md)。
 
 ## 快速开始
@@ -50,14 +50,13 @@
 | [验证与测试](docs/agent/verification-and-testing.md) | 交付代码改动前 |
 | [变更导览](docs/agent/change-brief.md) | 代码改动后的最终回复 |
 | [提交与文档维护](docs/agent/commit-and-documentation.md) | 提交、发 PR、更新文档时 |
-| [当前阶段约束](docs/agent/current-phase-constraints.md) | 涉及网络、服务端入口、场景或迁移任务时 |
+| [当前阶段约束](docs/agent/current-phase-constraints.md) | 涉及网络、服务端入口、场景或当前阶段边界时 |
 | [项目架构与模块介绍](docs/architecture-overview.md) | 找代码入口、加模块、确认模块依赖时 |
 | [AB包管理器](docs/asset-bundle-manager.md) | 改 AssetBundle 加载、缓存、引用计数时 |
-| [Fantasy迁移计划](docs/fantasy-migration-plan.md)、[Fantasy联机迁移方案](docs/fantasy-migration-design.md) | 执行迁移任务或改协议、同步设计时 |
 | [Tools/deploy/README.md](Tools/deploy/README.md) | 执行服务端发布、Linux 部署、防火墙配置、日志查看、升级或回滚时 |
 
 ## 维护本文件
 
 - 新规则先写进对应专题文档，并标明来源与过期条件；只有每次任务都适用、或违反即出事故的规则才进入「硬约束」，硬约束总数不超过 15 条。硬约束放在专题索引之前，不要埋到文件中部。
 - 通用技能（`.agents/skills/`）或工具默认习惯与本文件或专题文档冲突时，以项目指令为准。
-- 每个迁移里程碑或大版本前审计一次：删除过期规则、去重、核对矛盾。
+- 每个阶段或大版本前审计一次：删除过期规则、去重、核对矛盾。
