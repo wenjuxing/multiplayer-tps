@@ -1,12 +1,23 @@
 # 提交与文档维护
 
 > 适用：提交代码、发 PR、更新项目文档或 README 时阅读。
-> 来源：原 `AGENTS.md` 的 Commit & Pull Request Guidelines、Documentation Updates、Resource and Configuration Notes 三节。
-> 复核：流程或文档入口变化时更新本文档。
+> 来源：原 `AGENTS.md` 的 Commit & Pull Request Guidelines、Documentation Updates、Resource and Configuration Notes 三节；提交信息格式按 2026-12-30 的项目要求调整。
+> 复核（过期条件）：提交流程、文档入口或提交信息格式变化时更新本文档。
 
 ## 提交信息
 
-- 简短、祈使句、说明动作，中文为主，可带 scope 前缀，例如 `feat(player): ...`、`chore: 忽略 StreamingAssets/PC 构建产物`。
+- 使用固定格式：首行为 `feat：标题`、`refactor：标题` 或 `fixed：标题`，空一行后按 `1. 内容；`、`2. 内容；` 分点列出本次改动。
+- 类型只能三选一：`feat` 表示新增功能，`refactor` 表示不改变预期行为的重构，`fixed` 表示缺陷修复；不写其他类型，也不在 `feat`、`refactor`、`fixed` 后追加 scope。
+- 标题简短说明本次改动的结果；分点说明具体改了什么，按序编号并在每项末尾使用中文分号。只有一项时也从 `1.` 开始编号。
+- 示例：
+
+  ```text
+  feat：支持按配置切换服务器地址
+
+  1. 增加服务器地址配置入口；
+  2. 登录时按当前配置建立连接；
+  ```
+
 - 一个提交只做一件事，无关改动分开提交。
 
 ## Pull Request
