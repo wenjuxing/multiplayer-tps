@@ -27,7 +27,7 @@ namespace FPSGame.Client
         private EnemyVisualBinder binder;
 
         // 使用共享敌人资源创建指定敌人的视图。
-        public RemoteEnemyView(long enemyId, CharacterAssetLoader assets, EnemyConfig config, float x, float y, float z, float yaw)
+        public RemoteEnemyView(long enemyId, WorldAssetSet assets, EnemyConfig config, float x, float y, float z, float yaw)
         {
             EnemyId = enemyId;
             Position = new Vec3(x, y, z);

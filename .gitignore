@@ -13,6 +13,7 @@
 # ---------------------------------------------------------------------------
 /Client/[Ll]ibrary/
 /Client/[Tt]emp/
+/Client/.utmp/
 /Client/[Oo]bj/
 /Client/[Bb]uild/
 /Client/[Bb]uilds/
@@ -28,12 +29,14 @@
 # ---------------------------------------------------------------------------
 # 【本工程特有】Unity 构建输出目录 —— 都是"产物"，不是"源"，删掉可由 Unity 重建
 #   /Client/TestDemo/      Windows 构建输出，约 105 MB
-#   /Client/AssetBundles/  AssetBundle 构建输出
-#   /Client/Assets/StreamingAssets/PC/  Tools > Build AssetBundles 输出目录，可由源资源重新生成
+#   /Client/AssetBundles/  旧 AssetBundle 构建输出
+#   /Client/Assets/StreamingAssets/yoo/  YooAsset 内置资源副本，可由资源构建重新生成
 # ---------------------------------------------------------------------------
 /Client/[Tt]est[Dd]emo/
 /Client/[Aa]sset[Bb]undles/
-/Client/Assets/StreamingAssets/PC/
+/Client/[Bb]undles/
+/Client/Assets/StreamingAssets/yoo/
+/Client/Assets/StreamingAssets/yoo.meta
 
 # ---------------------------------------------------------------------------
 # 构建产物（通用）

@@ -13,7 +13,7 @@ namespace FPSGame.Client
         private const float RemoteTimeoutSeconds = 2.0f;
 
         // 会话级资源加载器，创建玩家与敌人视图时复用其目录、武器与动画资源。
-        private readonly CharacterAssetLoader assets;
+        private readonly WorldAssetSet assets;
 
         // 按玩家编号保存的远端视图。
         private readonly Dictionary<long, RemotePlayerView> views = new Dictionary<long, RemotePlayerView>();
@@ -28,7 +28,7 @@ namespace FPSGame.Client
         public int EnemyViewCount => enemyViews.Count;
 
         // 使用会话级资源加载器创建远端视图管理器。
-        public EntityViewManager(CharacterAssetLoader assets)
+        public EntityViewManager(WorldAssetSet assets)
         {
             this.assets = assets;
         }

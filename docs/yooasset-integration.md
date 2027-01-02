@@ -2,9 +2,11 @@
 
 > 适用：客户端资源热更新接入、Windows 开发测试包构建、Android 正式包构建。
 >
-> 状态：待实施。
+> 状态：已实现，已完成人工验收并归档（2027-01-02）。
 >
 > 基线：Unity `6000.3.6f1`，YooAsset `3.0.7`。
+
+> 实现说明：YooAsset `3.0.7` 的 `BundleBuilderSetting` 是 `EditorPrefs` 静态辅助类，不是可提交的资产；当前完整构建参数由 `GameResourceBuild` 在每次构建时显式传入。Android 当前只输出 APK，不生成 AAB。
 
 ## 1. 接入目标
 
@@ -27,13 +29,13 @@ Windows 开发测试包与 Android 正式包共用同一套资源源码、Collec
 
 YooAsset 收集 `Client/Assets/GameAssets` 下的角色、敌人、武器、动画、材质、特效和 UI 资源。
 
-以下当前位于 `Resources` 的表现资源要迁入 `GameAssets`：
+以下表现资源已从 `Resources` 迁入 `GameAssets`：
 
-- `Client/Assets/Fantasy/Resources/ShotEffect.prefab`
-- `Client/Assets/Fantasy/Resources/CapsuleBase.mat`
-- `Client/Assets/Resources/Icon/crosshair-022.png`
+- `Client/Assets/GameAssets/VFX/ShotEffect.prefab`
+- `Client/Assets/GameAssets/Materials/CapsuleBase.mat`
+- `Client/Assets/GameAssets/UI/crosshair-022.png`
 
-`ShotEffectBase.mat` 作为 `ShotEffect.prefab` 的依赖一起收集，不设置独立加载地址。
+`Client/Assets/GameAssets/VFX/ShotEffectBase.mat` 作为 `ShotEffect.prefab` 的依赖一起收集，不设置独立加载地址。
 
 ### 2.2 保持内置的资源
 
@@ -44,7 +46,7 @@ YooAsset 收集 `Client/Assets/GameAssets` 下的角色、敌人、武器、动�
 - `FantasyArena.json`。该文件定义客户端预测与服务端共用的碰撞和出生点，客户端独立热更新会造成双端数据不一致。
 - 场景、脚本、协议、`Shared/Runtime` 和客户端基础配置。
 
-把客户端关卡 JSON 从 `Client/Assets/StreamingAssets/Levels` 移到 `Client/Assets/Resources/Levels`。运行时使用 `Resources.Load<TextAsset>` 读取，避免 Android 不能通过普通文件路径读取 APK 内文件。
+客户端关卡 JSON 已位于 `Client/Assets/Resources/Levels/FantasyArena.json`。运行时使用 `Resources.Load<TextAsset>` 读取，避免 Android 不能通过普通文件路径读取 APK 内文件。
 
 `LevelCollisionExporter` 继续同时导出客户端与服务端关卡文件。客户端和服务端仍使用同一份碰撞数据。
 
@@ -52,7 +54,7 @@ YooAsset 收集 `Client/Assets/GameAssets` 下的角色、敌人、武器、动�
 
 ### 3.1 Collector
 
-在 YooAsset Collector 中创建以下规则：
+YooAsset Collector 已创建以下规则：
 
 | 项 | 值 |
 | --- | --- |
@@ -83,7 +85,7 @@ YooAsset 收集 `Client/Assets/GameAssets` 下的角色、敌人、武器、动�
 
 ### 3.3 旧分包标记
 
-YooAsset Collector 接管分包后，清除以下手工 `assetBundleName`：
+接入时已清除以下手工 `assetBundleName`：
 
 - `heros`
 - `enemys`
@@ -255,69 +257,46 @@ Android 客户端构建按以下顺序执行：
 4. 把远端发布目录写入 `Build/ResourceCDN/Android/0.1`。
 5. 目录中的 `0.1` 与客户端兼容版本一致。
 
-Android 开发验证使用 APK。商店发布使用 AAB 时，继续使用同一套 YooAsset 资源包。
+当前接入只输出 APK，不提供 AAB 构建入口；后续增加商店 AAB 发布时继续复用同一套 YooAsset 资源包。
 
 ### 7.5 出包面板
 
 `Tools > Multiplayer-TPS` 出包面板增加以下入口：
 
-- 仅构建资源。
+- 仅构建资源（Windows / Android 分别构建）。
 - 打包 Windows 测试客户端。
 - 打包 Android 客户端。
 
 Windows 和 Android 客户端出包都先构建对应平台资源，再构建 Player。开发人员不手工分别执行两套出包步骤。
 
-## 8. 旧链路清理
+## 8. 旧链路清理结果
 
-接入提交必须一次完成以下切换，不保留旧链路兼容代码。
+旧 AssetBundle 构建器、通用装载器、下载演示、资源验证场景和旧表现资源加载器已随本次接入删除，不保留双资源链路兼容代码。
 
-删除以下文件及其 `.meta`：
-
-- `Client/Assets/Editor/Build/BuildAssetBundles.cs`
-- `Client/Assets/Scripts/Shared/Assets/AssetBundleManager.cs`
-- `Client/Assets/Scripts/Shared/Assets/SingletonAutoMono.cs`
-- `Client/Assets/Scripts/Client/Resources/Demo/BundleDownloader.cs`
-- `Client/Assets/Scenes/ResTestDemo.unity`
-- `Client/Assets/Scripts/Fantasy/Presentation/CharacterAssetLoader.cs`
-
-删除空目录及对应 `.meta`：
-
-- `Client/Assets/Scripts/Client`
-- `Client/Assets/Scripts/Shared/Assets`
-- `Client/Assets/StreamingAssets/PC`
-
-更新以下脚本：
-
-- `FantasyBootstrap` 使用 `ClientResourceService` 和 `WorldAssetSet`。
-- `ShotEffects` 接收特效模板。
+- `FantasyBootstrap` 使用 `ClientResourceService` 与 `WorldAssetSet`。
+- `ShotEffects` 接收特效模板和基础材质模板，并在对象销毁后随单局资源集合释放。
 - `HitMarkerUI` 接收准星精灵。
-- `RemotePlayerView` 接收基础材质模板。
 - `LevelCollisionExporter` 把客户端关卡文件写入 `Resources/Levels`。
-- `FPSGameBuild` 和出包面板同时支持 Windows 与 Android。
-
-完成资源加载链路切换后，全仓库不得再出现旧的 `AssetBundle.LoadFromFile`、`AssetBundleManager`、`BundleDownloader` 或 `StreamingAssets/PC` 引用。
+- `FPSGameBuild` 与出包面板同时支持 Windows 和 Android APK。
+- 全仓库已移除旧 AssetBundle 直接加载、旧构建入口和旧资源目录引用，只保留 YooAsset 资源实现。
 
 ## 9. 工具与忽略规则
 
 `Tools/StartLocalHttpServer.bat` 改为启动 `Build/ResourceCDN`。
 
-`.gitignore` 做以下调整：
-
-- 删除 `Client/Assets/StreamingAssets/PC` 忽略项。
-- 增加 `Client/Assets/StreamingAssets/yoo` 忽略项。
-- 继续忽略 `Client/Build` 和 `Build`。
+`.gitignore` 已调整为忽略 `Client/Assets/StreamingAssets/yoo` 和编辑器模拟缓存 `Client/Bundles`，并继续忽略 `Client/Build` 和仓库根 `Build`；旧本地资源包目录规则已删除。
 
 YooAsset Collector 配置、运行时配置和资源源码进入 Git。AssetBundle、远端发布目录和应用内置资源副本不进入 Git。
 
 ## 10. 文档维护
 
-接入实施时同步更新以下文档：
+接入实施时已同步更新以下文档：
 
 - `docs/architecture-overview.md`：替换客户端资源加载说明和目录职责。
 - `docs/Skills/build-and-release.md`：增加 Windows 与 Android 的资源构建、出包和远端发布步骤。
 - `docs/agent/current-phase-constraints.md`：记录客户端目标从 Windows 单平台扩展为 Windows 与 Android。
 - `AGENTS.md`：把旧 AssetBundle 管理约定改为 YooAsset 接入文档入口。
-- 删除 `docs/asset-bundle-manager.md`，避免保留失效规则。
+- 删除旧资源管理器专题文档，并把 `AGENTS.md`、README 和文档索引改为 YooAsset 指南入口。
 
 ## 11. 接入完成检查
 
@@ -329,7 +308,7 @@ YooAsset Collector 配置、运行时配置和资源源码进入 Git。AssetBund
 - Windows 和 Android 出包前都先生成对应平台的 `GameAssets`。
 - 客户端只通过 `ClientResourceService` 和 `WorldAssetSet` 加载表现资源。
 - 对局清理顺序为先销毁对象，再释放资源句柄。
-- 仓库不再包含旧 AssetBundle 工具、下载演示和 `StreamingAssets/PC`。
+- 仓库不再包含旧 AssetBundle 工具、下载演示和旧资源目录。
 - Android 包不通过普通文件路径读取 APK 内资源。
 
 功能验收、资源下载检查、Android 真机检查和多人验收在用户明确要求后单独执行。接入阶段只执行编译、正常入口启动和日志检查。

@@ -5,6 +5,7 @@
     "com.fpsgame.shared": "file:../../Shared",
     "com.github-glitchenzo.nugetforunity": "https://github.com/GlitchEnzo/NuGetForUnity.git?path=/src/NuGetForUnity#v4.5.0",
     "com.tripo3d.unitybridge": "file:E:/Tripo3d_Unity_Bridge-latest/Tripo3d_Unity_Bridge",
+    "com.tuyoogame.yooasset": "https://github.com/tuyoogame/YooAsset.git?path=/Assets/YooAsset#3.0.7",
     "com.unity.ai.navigation": "2.0.9",
     "com.unity.animation.rigging": "1.4.1",
     "com.unity.collab-proxy": "2.11.2",

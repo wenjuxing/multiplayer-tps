@@ -8,9 +8,6 @@ namespace FPSGame.Client
         // 命中标记的显示时间，单位为秒。
         private const float HitMarkerSeconds = 0.1f;
 
-        // 现有准星精灵的 Resources 路径。
-        private const string CrosshairSpritePath = "Icon/crosshair-022";
-
         // 准星精灵基准边长，单位为像素，按 1080p 参考高度缩放。
         private const float CrosshairBaseSize = 50f;
 
@@ -23,17 +20,20 @@ namespace FPSGame.Client
         // 程序绘制回退准星线条的颜色。
         private static readonly Color CrosshairColor = new Color(1f, 1f, 1f, 0.9f);
 
-        // 缓存的准星精灵，首次绘制时从 Resources 加载。
-        private static Sprite crosshairSprite;
-
-        // 是否已经尝试加载准星精灵，保证资源缺失时只警告一次。
-        private static bool crosshairLoadAttempted;
+        // 单局资源集合提供的准星精灵。
+        private readonly Sprite crosshairSprite;
 
         // 命中标记剩余显示时间，单位为秒，为 0 时不显示标记。
         private float remainingSeconds;
 
         // 当前命中标记使用的颜色。
         private Color markerColor = PlayerHitColor;
+
+        // 保存本局使用的准星精灵，不直接读取资源更新包。
+        public HitMarkerUI(Sprite crosshairSprite)
+        {
+            this.crosshairSprite = crosshairSprite;
+        }
 
         // 收到服务端命中响应后显示命中标记并重新计时 100 毫秒。
         public void ShowHit(bool playerHit)
@@ -82,10 +82,9 @@ namespace FPSGame.Client
             var length = 14f * scale;
 
             // 优先使用现有准星精灵，资源缺失时回退程序绘制的十字线。
-            var sprite = GetCrosshairSprite();
-            if (sprite != null)
+            if (crosshairSprite != null)
             {
-                DrawCrosshairSprite(center, sprite, CrosshairBaseSize * scale);
+                DrawCrosshairSprite(center, crosshairSprite, CrosshairBaseSize * scale);
             }
             else
             {
@@ -97,22 +96,6 @@ namespace FPSGame.Client
             {
                 DrawHitMarker(center, gap, length, Mathf.Max(2f, 3f * scale));
             }
-        }
-
-        // 首次绘制时从 Resources 加载现有准星精灵，缺失时只打印一次警告。
-        private static Sprite GetCrosshairSprite()
-        {
-            if (!crosshairLoadAttempted)
-            {
-                crosshairLoadAttempted = true;
-                crosshairSprite = Resources.Load<Sprite>(CrosshairSpritePath);
-                if (crosshairSprite == null)
-                {
-                    Debug.LogWarning($"[UI] 准星精灵缺失 path={CrosshairSpritePath}，回退程序绘制准星");
-                }
-            }
-
-            return crosshairSprite;
         }
 
         // 使用准星精灵绘制屏幕中心准星，按精灵纹理区域裁切 UV。

@@ -95,8 +95,11 @@ namespace FPSGame.Client
         // 特效根对象，所有临时特效与音源挂在其下方便统一清理。
         private readonly GameObject root;
 
-        // 从 Resources 加载的线段特效模板，缺失时跳过线状视觉表现。
+        // 单局资源集合提供的线段特效模板。
         private readonly GameObject template;
+
+        // 单局资源集合提供的基础材质模板，用于创建命中特效临时材质。
+        private readonly Material capsuleBaseMaterial;
 
         // 正在播放的特效列表，由 Update 驱动寿命并在到期后销毁。
         private readonly List<ActiveEffect> activeEffects = new List<ActiveEffect>();
@@ -116,15 +119,12 @@ namespace FPSGame.Client
         // 代码生成的敌人死亡事件占位音。
         private readonly AudioClip enemyDeathClip;
 
-        // 创建特效根对象、加载模板并生成占位音频。
-        public ShotEffects()
+        // 创建特效根对象、保存注入模板并生成占位音频。
+        public ShotEffects(GameObject template, Material capsuleBaseMaterial)
         {
             root = new GameObject("ShotEffects");
-            template = Resources.Load<GameObject>("ShotEffect");
-            if (template == null)
-            {
-                Debug.LogWarning("[Combat] ShotEffect prefab not found at Resources/ShotEffect");
-            }
+            this.template = template;
+            this.capsuleBaseMaterial = capsuleBaseMaterial;
 
             // 使用 2D 音源播放本地开火与命中反馈，不随距离衰减。
             audioSource = root.AddComponent<AudioSource>();
@@ -200,7 +200,7 @@ namespace FPSGame.Client
             }
 
             // 使用 URP Lit 模板材质着色，避免默认材质在 URP 下显示异常。
-            var material = RemotePlayerView.CreateMaterial(color);
+            var material = CreateMaterial(color);
             var renderer = sphere.GetComponent<Renderer>();
             if (renderer != null)
             {
@@ -310,6 +310,14 @@ namespace FPSGame.Client
             }
 
             audioSource.PlayOneShot(clip, volume);
+        }
+
+        // 使用注入的基础材质创建独立运行时材质并设置命中特效颜色。
+        private Material CreateMaterial(Color color)
+        {
+            var material = new Material(capsuleBaseMaterial);
+            material.color = color;
+            return material;
         }
 
         // 销毁单个特效的对象与其独占的运行时材质。

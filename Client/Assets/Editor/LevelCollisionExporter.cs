@@ -13,7 +13,7 @@ using UnityEngine.SceneManagement;
 public static class LevelCollisionExporter
 {
     // 客户端关卡文件相对 Assets 的目录。
-    private const string ClientLevelsRelativeDirectory = "StreamingAssets/Levels";
+    private const string ClientLevelsRelativeDirectory = "Resources/Levels";
 
     // 服务端关卡文件相对仓库根目录的目录。
     private const string ServerLevelsRelativeDirectory = "Server/Game.Server/Data/Levels";
@@ -57,7 +57,7 @@ public static class LevelCollisionExporter
         // 收集场景中的静态碰撞体，并固定按层级路径排序，保证重复导出结果稳定。
         var data = CollectLevelData(scene);
 
-        // 客户端文件放在 StreamingAssets，随包原样输出。
+        // 客户端文件放在 Resources，由 Android 和 Windows 统一以内置资源读取。
         var clientPath = Path.Combine(Application.dataPath, ClientLevelsRelativeDirectory, $"{data.scene}.json");
 
         // 服务端文件放在仓库内的 Data 目录，由 csproj 复制到输出目录。

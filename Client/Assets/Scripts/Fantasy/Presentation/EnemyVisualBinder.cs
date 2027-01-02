@@ -42,7 +42,7 @@ namespace FPSGame.Client
         public bool IsValid { get; private set; }
 
         // 使用共享角色与敌人资源装配指定敌人，失败时记录 [Enemy] 错误并释放已创建对象。
-        public EnemyVisualBinder(CharacterAssetLoader assets, EnemyConfig config, string rootName, float x, float y, float z, float yaw)
+        public EnemyVisualBinder(WorldAssetSet assets, EnemyConfig config, string rootName, float x, float y, float z, float yaw)
         {
             enemyId = config != null ? config.EnemyId : string.Empty;
 

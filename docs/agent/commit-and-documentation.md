@@ -26,7 +26,7 @@
 - 列出已做的验证。
 - 标明改动涉及的场景或资源。
 - 视觉或玩法改动附截图或复现步骤。
-- 涉及 AssetBundle、网络或项目设置时明确标注。
+- 涉及 YooAsset、Collector、资源地址、网络或项目设置时明确标注。
 
 ## 文档更新
 
@@ -38,4 +38,4 @@
 ## 资源与配置
 
 - 不提交 Unity 生成目录和本地部署凭据，不要绕过 `.gitignore` 已有规则。
-- 修改 AssetBundle 加载前先读 [AB包管理器](../asset-bundle-manager.md)，包名与 `AssetBundleManager` 一致。
+- 修改客户端资源热更新、Collector、显式地址或资源构建前先读 [YooAsset 接入指南](../yooasset-integration.md)，唯一资源包名保持 `GameAssets`。

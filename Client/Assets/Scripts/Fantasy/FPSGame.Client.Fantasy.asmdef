@@ -1,7 +1,7 @@
 {
   "name": "FPSGame.Client.Fantasy",
   "rootNamespace": "FPSGame.Client",
-  "references": ["Fantasy-Next.Unity", "FPSGame.Shared", "Unity.InputSystem", "Unity.Animation.Rigging"],
+  "references": ["Fantasy-Next.Unity", "FPSGame.Shared", "Unity.InputSystem", "Unity.Animation.Rigging", "YooAsset"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

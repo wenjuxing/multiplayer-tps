@@ -18,7 +18,7 @@ namespace FPSGame.Client
         private HeroVisualBinder binder;
 
         // 使用共享角色资源创建指定玩家的角色视图。
-        public RemotePlayerView(long playerId, CharacterAssetLoader assets, HeroConfig hero, float x, float y, float z, float yaw)
+        public RemotePlayerView(long playerId, WorldAssetSet assets, HeroConfig hero, float x, float y, float z, float yaw)
         {
             PlayerId = playerId;
             binder = new HeroVisualBinder(assets, hero, $"RemoteHero_{playerId}", x, y, z, yaw);
@@ -70,13 +70,5 @@ namespace FPSGame.Client
             }
         }
 
-        // 使用 URP Lit 模板材质创建独立材质实例并设置颜色，供命中点特效复用。
-        public static Material CreateMaterial(Color color)
-        {
-            var template = Resources.Load<Material>("CapsuleBase");
-            var created = new Material(template);
-            created.color = color;
-            return created;
-        }
     }
 }

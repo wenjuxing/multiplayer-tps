@@ -70,20 +70,21 @@ namespace FPSGame.Client
         public Transform Muzzle => muzzle;
 
         // 使用共享资源装配指定英雄，失败时记录错误日志并释放已创建的对象。
-        public HeroVisualBinder(CharacterAssetLoader assets, HeroConfig hero, string rootName, float x, float y, float z, float yaw)
+        public HeroVisualBinder(WorldAssetSet assets, HeroConfig hero, string rootName, float x, float y, float z, float yaw)
         {
             heroId = hero.HeroId;
 
             try
             {
                 // 校验共享加载器与英雄配置，资源未就绪时直接失败。
-                if (assets == null || !assets.IsLoaded || assets.Catalog == null || assets.WeaponPrefab == null || assets.Controller == null)
+                if (assets == null || !assets.IsLoaded || assets.HeroCatalog == null ||
+                    assets.WeaponPrefab == null || assets.PlayerController == null)
                 {
                     Fail("角色资源未加载");
                     return;
                 }
 
-                if (!assets.Catalog.TryGetHero(hero.PrefabAddress, out HeroDefinition definition))
+                if (!assets.HeroCatalog.TryGetHero(hero.PrefabAddress, out HeroDefinition definition))
                 {
                     Fail($"HeroCatalog 中没有角色：{hero.PrefabAddress}");
                     return;
@@ -110,7 +111,7 @@ namespace FPSGame.Client
                 animator.applyRootMotion = false;
                 rigBuilder = root.AddComponent<RigBuilder>();
                 animComp = root.AddComponent<AnimComp_1001>();
-                animator.runtimeAnimatorController = assets.Controller;
+                animator.runtimeAnimatorController = assets.PlayerController;
                 animator.avatar = definition.Avatar;
                 animComp.InitializeAnimator(animator);
 

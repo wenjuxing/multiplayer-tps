@@ -1,4 +1,4 @@
-// 执行 Windows 客户端的 Unity 构建流程。
+// 执行 Windows 与 Android 客户端的 Unity 构建流程。
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -19,13 +19,18 @@ public class FPSGameBuildConfig
 
     // 是否允许自动切换平台并重新导入资源
     public bool AllowSwitchPlatform = true;
+
+    // 本次出包使用的业务资源版本
+    public string ResourceVersion = GameResourceBuild.DefaultResourceVersion;
 }
 
 internal static class FPSGameBuild {
-    // Windows 客户端构建使用的场景和产物路径。
+    // Windows 与 Android 客户端构建使用的场景和产物路径。
     internal const string ProjectRoot = ".";
     internal const string ClientOutputDir = "Build/WindowsClient";
+    internal const string AndroidOutputDir = "Build/AndroidClient";
     internal const string ClientExeName = "Multiplayer-TPS.exe";
+    internal const string AndroidApkName = "Multiplayer-TPS.apk";
     internal const string BootScenePath = "Assets/Scenes/FantasyMain.unity";
 
     // 检查和结束残留进程时使用相同的游戏进程名。
@@ -44,24 +49,59 @@ internal static class FPSGameBuild {
             ClientOutputDir, ClientExeName);
     }
 
+    // 构建 Android APK 客户端，不生成 App Bundle。
+    internal static bool BuildAndroidClient(FPSGameBuildConfig cfg)
+    {
+        return RunSingle("Android APK 客户端", cfg,
+            BuildTarget.Android, StandaloneBuildSubtarget.Player,
+            AndroidOutputDir, AndroidApkName);
+    }
+
+    // 只构建 Windows 平台资源，不执行 Player 出包。
+    internal static bool BuildWindowsResources(FPSGameBuildConfig cfg)
+    {
+        return BuildResourcesOnly("Windows 资源", cfg, BuildTarget.StandaloneWindows64);
+    }
+
+    // 只构建 Android 平台资源，不执行 Player 出包。
+    internal static bool BuildAndroidResources(FPSGameBuildConfig cfg)
+    {
+        return BuildResourcesOnly("Android 资源", cfg, BuildTarget.Android);
+    }
+
     // 执行单个构建目标的检查、出包和汇总
 
     private static bool RunSingle(string label, FPSGameBuildConfig cfg,
         BuildTarget target, StandaloneBuildSubtarget subtarget, string outputDir, string exeName)
     {
         // 先执行共同的构建前检查
-        if (!PrepareShared(cfg, label))
+        if (!PrepareShared(cfg, label, target == BuildTarget.StandaloneWindows64))
             return false;
 
-        // 构建当前目标并汇总结果
+        // 切换平台并先构建当前平台资源，再构建 Player 并汇总结果
         double t0 = EditorApplication.timeSinceStartup;
-        bool ok = RunSingleCore(label, cfg, target, subtarget, outputDir, exeName);
+        bool targetReady = EnsureBuildTarget(target, subtarget, cfg.AllowSwitchPlatform);
+        bool resourcesReady = targetReady && GameResourceBuild.BuildForTarget(target, cfg.ResourceVersion);
+        bool ok = resourcesReady && RunSingleCore(label, cfg, target, subtarget, outputDir, exeName);
         FinishShared(t0, ok ? label + " 出包完成。" : label + " 出包失败。", ok, cfg);
         return ok;
     }
 
+    // 只执行指定平台的资源构建并输出统一摘要。
+    private static bool BuildResourcesOnly(string label, FPSGameBuildConfig cfg, BuildTarget target)
+    {
+        if (!PrepareShared(cfg, label, false))
+            return false;
+
+        double t0 = EditorApplication.timeSinceStartup;
+        bool ok = GameResourceBuild.BuildForTarget(target, cfg.ResourceVersion);
+        string message = ok ? label + " 构建完成。" : label + " 构建失败。";
+        FinishShared(t0, message, ok, cfg);
+        return ok;
+    }
+
     // 检查编辑器、场景和输出文件占用
-    private static bool PrepareShared(FPSGameBuildConfig cfg, string label)
+    private static bool PrepareShared(FPSGameBuildConfig cfg, string label, bool checkWindowsProcesses)
     {
         // 播放、编译或导入期间跳过构建
         if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -86,19 +126,22 @@ internal static class FPSGameBuild {
         }
 
         // 检查残留进程，用户确认后结束以解除占用
-        string[] running = GetRunningGameProcessNames();
-        if (running.Length > 0)
+        if (checkWindowsProcesses)
         {
-            bool kill = EditorUtility.DisplayDialog("有旧进程还在跑",
-                "检测到本工程的 Windows 客户端进程仍在运行：\n\n    " + string.Join(", ", running) + "\n\n" +
-                "不结束它们，Unity 会报 “Copying the file failed: 另一个程序正在使用此文件”。\n\n" +
-                "要现在结束这些进程吗？（调试中的客户端会直接关掉）",
-                "结束进程并继续", "我自己去关");
+            string[] running = GetRunningGameProcessNames();
+            if (running.Length > 0)
+            {
+                bool kill = EditorUtility.DisplayDialog("有旧进程还在跑",
+                    "检测到本工程的 Windows 客户端进程仍在运行：\n\n    " + string.Join(", ", running) + "\n\n" +
+                    "不结束它们，Unity 会报 “Copying the file failed: 另一个程序正在使用此文件”。\n\n" +
+                    "要现在结束这些进程吗？（调试中的客户端会直接关掉）",
+                    "结束进程并继续", "我自己去关");
 
-            if (!kill)
-                return false;
+                if (!kill)
+                    return false;
 
-            KillGameProcesses();
+                KillGameProcesses();
+            }
         }
 
         Debug.Log("[出包] 开始：" + label + " | Development=" + cfg.Development);
@@ -137,10 +180,6 @@ internal static class FPSGameBuild {
         BuildTarget target, StandaloneBuildSubtarget subtarget,
         string outputDir, string exeName)
     {
-        // 确保构建平台和子目标正确
-        if (!EnsureBuildTarget(target, subtarget, cfg.AllowSwitchPlatform))
-            return false;
-
         // 准备输出路径、场景列表和构建参数
         string absDir = ToAbsolute(outputDir);
         Directory.CreateDirectory(absDir);
@@ -152,7 +191,7 @@ internal static class FPSGameBuild {
             locationPathName = location,
             target = target,
             targetGroup = BuildPipeline.GetBuildTargetGroup(target),
-            subtarget = (int)subtarget,
+            subtarget = IsStandalone(target) ? (int)subtarget : 0,
             options = cfg.Development ? BuildOptions.Development : BuildOptions.None,
         };
 
@@ -192,7 +231,7 @@ internal static class FPSGameBuild {
         return true;
     }
 
-    // 按需切换到 Windows 客户端构建平台并设置 Player 子目标
+    // 按需切换到目标客户端平台并设置 Player 子目标与打包格式
     private static bool EnsureBuildTarget(BuildTarget target, StandaloneBuildSubtarget subtarget, bool allowSwitch)
     {
         // 禁止切平台时检查当前平台是否匹配
@@ -207,6 +246,10 @@ internal static class FPSGameBuild {
         // Windows 客户端始终使用 Player 子目标
         if (IsStandalone(target))
             EditorUserBuildSettings.standaloneBuildSubtarget = subtarget;
+
+        // Android 当前只生成 APK，不生成 Play Store 使用的 AAB。
+        if (target == BuildTarget.Android)
+            EditorUserBuildSettings.buildAppBundle = false;
 
         if (EditorUserBuildSettings.activeBuildTarget == target)
             return true;
@@ -234,14 +277,16 @@ internal static class FPSGameBuild {
         if (!switched)
         {
             Debug.LogError(string.Format(
-                "[出包] 切换平台失败：{0} → {1}。请确认 Unity Hub 已安装 Windows 64 位 Player 构建模块。",
-                from, target));
+                "[出包] 切换平台失败：{0} → {1}。请确认 Unity Hub 已安装 {2} 构建模块。",
+                from, target, GetRequiredModuleName(target)));
             return false;
         }
 
         // 平台切换成功后重新设置被重置的子目标
         if (IsStandalone(target))
             EditorUserBuildSettings.standaloneBuildSubtarget = subtarget;
+        if (target == BuildTarget.Android)
+            EditorUserBuildSettings.buildAppBundle = false;
 
         return true;
     }
@@ -250,6 +295,12 @@ internal static class FPSGameBuild {
     private static bool IsStandalone(BuildTarget t)
     {
         return t == BuildTarget.StandaloneWindows64;
+    }
+
+    // 返回错误提示中需要安装的 Unity 构建模块名称。
+    private static string GetRequiredModuleName(BuildTarget target)
+    {
+        return target == BuildTarget.Android ? "Android Player" : "Windows 64 位 Player";
     }
 
     // 读取构建设置中已启用的场景路径

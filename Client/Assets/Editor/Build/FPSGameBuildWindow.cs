@@ -1,4 +1,4 @@
-// 提供 Windows 客户端出包与构建自检
+// 提供 Windows、Android APK 客户端出包、资源构建与构建自检
 using System;
 using System.IO;
 using UnityEditor;
@@ -11,15 +11,18 @@ public class FPSGameBuildWindow : EditorWindow
 
     public const string ProjectRoot = FPSGameBuild.ProjectRoot;
     public const string ClientOutputDir = FPSGameBuild.ClientOutputDir;
+    public const string AndroidOutputDir = FPSGameBuild.AndroidOutputDir;
     public const string ClientExeName = FPSGameBuild.ClientExeName;
+    public const string AndroidApkName = FPSGameBuild.AndroidApkName;
     public const string BootScenePath = FPSGameBuild.BootScenePath;
 
     // 保存出包面板选项的编辑器配置键
 
     private const string PrefDevClient = "FPSGame_Y1.DevClient";
     private const string PrefOpenFolder = "FPSGame_Y1.OpenFolder";
+    private const string PrefResourceVersion = "FPSGame_Y1.ResourceVersion";
 
-    private static readonly Vector2 WindowMinSize = new Vector2(430f, 560f);
+    private static readonly Vector2 WindowMinSize = new Vector2(460f, 620f);
 
     private Vector2 _scroll;
 
@@ -38,7 +41,28 @@ public class FPSGameBuildWindow : EditorWindow
     [MenuItem("Tools/Multiplayer-TPS/打包客户端 (Windows) %#c", false, 20)]
     public static void MenuBuildClient()
     {
-        BuildClient(new BuildConfig());
+        BuildClient(CreateMenuConfig());
+    }
+
+    // 用默认配置构建 Android APK 客户端
+    [MenuItem("Tools/Multiplayer-TPS/打包客户端 (Android APK)", false, 21)]
+    public static void MenuBuildAndroidClient()
+    {
+        BuildAndroidClient(CreateMenuConfig());
+    }
+
+    // 只构建 Windows 平台资源
+    [MenuItem("Tools/Multiplayer-TPS/仅构建资源 (Windows)", false, 10)]
+    public static void MenuBuildWindowsResources()
+    {
+        BuildWindowsResources(CreateMenuConfig());
+    }
+
+    // 只构建 Android 平台资源
+    [MenuItem("Tools/Multiplayer-TPS/仅构建资源 (Android)", false, 11)]
+    public static void MenuBuildAndroidResources()
+    {
+        BuildAndroidResources(CreateMenuConfig());
     }
 
     // 创建并打开出包输出目录
@@ -59,6 +83,24 @@ public class FPSGameBuildWindow : EditorWindow
     // 构建 Windows 客户端并刷新面板摘要。
     public static bool BuildClient(BuildConfig cfg) {
         return RunBuild(FPSGameBuild.BuildClient, cfg);
+    }
+
+    // 构建 Android APK 客户端并刷新面板摘要。
+    public static bool BuildAndroidClient(BuildConfig cfg)
+    {
+        return RunBuild(FPSGameBuild.BuildAndroidClient, cfg);
+    }
+
+    // 只构建 Windows 资源并刷新面板摘要。
+    public static bool BuildWindowsResources(BuildConfig cfg)
+    {
+        return RunBuild(FPSGameBuild.BuildWindowsResources, cfg);
+    }
+
+    // 只构建 Android 资源并刷新面板摘要。
+    public static bool BuildAndroidResources(BuildConfig cfg)
+    {
+        return RunBuild(FPSGameBuild.BuildAndroidResources, cfg);
     }
 
     // 执行构建入口并更新已打开面板的构建结果。
@@ -109,6 +151,16 @@ public class FPSGameBuildWindow : EditorWindow
             if (revealNew != reveal)
                 EditorPrefs.SetBool(PrefOpenFolder, revealNew);
 
+            // 资源版本可编辑，避免每次出包修改脚本；默认值只在没有历史配置时使用。
+            string resourceVersion = EditorPrefs.GetString(
+                PrefResourceVersion, GameResourceBuild.DefaultResourceVersion);
+            EditorGUILayout.LabelField("资源版本", EditorStyles.boldLabel);
+            string resourceVersionNew = EditorGUILayout.TextField(resourceVersion);
+            if (resourceVersionNew != resourceVersion)
+            {
+                EditorPrefs.SetString(PrefResourceVersion, resourceVersionNew);
+            }
+
             EditorGUILayout.Space(6);
 
             // 将当前面板选项整理为一次构建的参数
@@ -117,14 +169,30 @@ public class FPSGameBuildWindow : EditorWindow
                 Development = devClientNew,
                 RevealAfterBuild = revealNew,
                 AllowSwitchPlatform = true,
+                ResourceVersion = resourceVersionNew,
             };
 
-            // 显示 Windows 客户端构建入口
+            // 只构建指定平台资源，不进入 Player 出包。
+            EditorGUILayout.LabelField("仅构建资源", EditorStyles.boldLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("仅构建 Windows 资源", GUILayout.Height(32)))
+                    BuildWindowsResources(cfg);
+                if (GUILayout.Button("仅构建 Android 资源", GUILayout.Height(32)))
+                    BuildAndroidResources(cfg);
+            }
+
+            // 显示 Windows 与 Android APK 客户端构建入口。
             string clientPath = ClientOutputDir + "/" + ClientExeName;
+            string androidPath = AndroidOutputDir + "/" + AndroidApkName;
 
             if (GUILayout.Button(new GUIContent("打包客户端（Windows）\n" + clientPath,
                     "StandaloneWindows64 / Player，输出到 " + clientPath), GUILayout.Height(44)))
                 BuildClient(cfg);
+
+            if (GUILayout.Button(new GUIContent("打包客户端（Android APK）\n" + androidPath,
+                    "Android / APK，输出到 " + androidPath), GUILayout.Height(44)))
+                BuildAndroidClient(cfg);
 
             EditorGUILayout.Space(4);
 
@@ -173,6 +241,19 @@ public class FPSGameBuildWindow : EditorWindow
         FPSGameBuildWindow[] windows = Resources.FindObjectsOfTypeAll<FPSGameBuildWindow>();
         for (int i = 0; i < windows.Length; i++)
             windows[i].Repaint();
+    }
+
+    // 从 EditorPrefs 创建菜单构建使用的统一配置。
+    private static BuildConfig CreateMenuConfig()
+    {
+        return new BuildConfig
+        {
+            Development = EditorPrefs.GetBool(PrefDevClient, true),
+            RevealAfterBuild = EditorPrefs.GetBool(PrefOpenFolder, true),
+            AllowSwitchPlatform = true,
+            ResourceVersion = EditorPrefs.GetString(
+                PrefResourceVersion, GameResourceBuild.DefaultResourceVersion),
+        };
     }
 
 }
